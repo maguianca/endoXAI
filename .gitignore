@@ -1,0 +1,23 @@
+Backend/serviceAccountKey.json
+Backend/.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+node_modules/
+**/node_modules/
+Backend/serviceAccountKey.json
+.idea/
