@@ -64,17 +64,13 @@ def signup():
         if len(password) < 6:
             return jsonify({'error': 'Password should be at least 6 characters'}), 400
 
-        # Check if user already exists
         users_ref = db.collection('users')
         existing = users_ref.where('email', '==', email).limit(1).get()
 
         if len(existing) > 0:
             return jsonify({'error': 'This email is already registered'}), 409
 
-        # Hash the password
         hashed_password = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
-
-        # Create user in Firestore
         user_ref = users_ref.document()
         user_ref.set({
             'name': name,
@@ -89,7 +85,6 @@ def signup():
 
         uid = user_ref.id
 
-        # Generate JWT token
         token = jwt.encode({
             'uid': uid,
             'email': email,
@@ -119,7 +114,6 @@ def signin():
         if not email or not password:
             return jsonify({'error': 'Email and password are required'}), 400
 
-        # Find user in Firestore
         users_ref = db.collection('users')
         results = users_ref.where('email', '==', email).limit(1).get()
 
@@ -129,13 +123,11 @@ def signin():
         user_doc = results[0]
         user_data = user_doc.to_dict()
 
-        # Verify password
         if not bcrypt.checkpw(password.encode('utf-8'), user_data['password'].encode('utf-8')):
             return jsonify({'error': 'Incorrect password'}), 401
 
         uid = user_doc.id
 
-        # Generate JWT token
         token = jwt.encode({
             'uid': uid,
             'email': email,
@@ -167,7 +159,6 @@ def user_profile(uid, token_uid):
             doc = db.collection('users').document(uid).get()
             if doc.exists:
                 user_data = doc.to_dict()
-                # Don't send the password back!
                 user_data.pop('password', None)
                 return jsonify(user_data), 200
             else:
@@ -178,8 +169,6 @@ def user_profile(uid, token_uid):
     elif request.method == 'PUT':
         try:
             data = request.get_json()
-
-            # Only allow these fields to be updated
             allowed_fields = ['age', 'height', 'weight', 'notifications']
             profile_update = {}
 
@@ -190,15 +179,15 @@ def user_profile(uid, token_uid):
             if not profile_update:
                 return jsonify({'error': 'No valid fields to update'}), 400
 
-            # Check user exists
             doc_ref = db.collection('users').document(uid)
             doc = doc_ref.get()
 
             if not doc.exists:
                 return jsonify({'error': 'User not found'}), 404
 
-            # Update profile fields
-            doc_ref.update({'profile': profile_update})
+            # Use dot notation to merge, not overwrite the entire profile object
+            update_payload = {f'profile.{k}': v for k, v in profile_update.items()}
+            doc_ref.update(update_payload)
 
             return jsonify({
                 'message': 'Profile updated successfully',
@@ -209,15 +198,12 @@ def user_profile(uid, token_uid):
             return jsonify({'error': str(e)}), 500
 
 
-
-# Gap in period days (in calendar days) to consider it a new cycle
 NEW_CYCLE_GAP_DAYS = 14
 
 
 def _get_current_cycle(uid):
     """Find the current (open) cycle for a user — not marked as closed"""
     cycles_ref = db.collection('users').document(uid).collection('cycles')
-    # Get most recent cycles, filter in Python to avoid composite index
     results = cycles_ref.order_by('startDate', direction=firestore.Query.DESCENDING).limit(5).get()
     for doc in results:
         if not doc.to_dict().get('closed', False):
@@ -225,32 +211,19 @@ def _get_current_cycle(uid):
     return None
 
 
-def _get_latest_cycle(uid):
-    """Get the most recent cycle (by startDate) regardless of open/closed"""
-    cycles_ref = db.collection('users').document(uid).collection('cycles')
-    results = cycles_ref.order_by('startDate', direction=firestore.Query.DESCENDING).limit(1).get()
-    if len(results) > 0:
-        return results[0]
-    return None
-
 
 def _calculate_cycle_stats(cycle_data):
-    """Calculate cycleLength, periodDuration, spottingCount from cycle data"""
+    """Calculate periodDuration and spottingCount from cycle data.
+    Note: cycleLength (real) = next startDate - this startDate, calculated at close time.
+    """
     stats = {}
     period_days = cycle_data.get('periodDays', [])
     spotting_days = cycle_data.get('spottingDays', [])
 
     stats['periodDuration'] = len(period_days)
     stats['spottingCount'] = len(spotting_days)
-
-    start = cycle_data.get('startDate')
-    end = cycle_data.get('endDate')
-    if start and end:
-        start_dt = datetime.datetime.strptime(start, '%Y-%m-%d')
-        end_dt = datetime.datetime.strptime(end, '%Y-%m-%d')
-        stats['cycleLength'] = (end_dt - start_dt).days
-    else:
-        stats['cycleLength'] = None
+    # cycleLength stored in Firestore is set correctly at cycle-close time
+    stats['cycleLength'] = cycle_data.get('cycleLength', None)
 
     return stats
 
@@ -271,11 +244,14 @@ def log_day(token_uid):
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
 
+        # Reject future dates
+        today_str = datetime.datetime.utcnow().strftime('%Y-%m-%d')
+        if date_str > today_str:
+            return jsonify({'error': 'Cannot log a future date'}), 400
+
         err = _assert_owns(token_uid, uid)
         if err:
             return err
-
-        # Build the day entry
         day_entry = {
             'flow': flow,
         }
@@ -284,8 +260,6 @@ def log_day(token_uid):
         is_spotting = flow == 'spotting'
 
         cycles_ref = db.collection('users').document(uid).collection('cycles')
-
-        # ── Find or create the right cycle ──
         current_cycle = _get_current_cycle(uid)
 
         if is_period:
@@ -301,23 +275,26 @@ def log_day(token_uid):
                     gap = (new_dt - last_dt).days
 
                     if gap > NEW_CYCLE_GAP_DAYS:
-                        # ── Close the old cycle, start a new one ──
-                        # endDate stays as it was (last period day already tracked)
                         old_ref = current_cycle.reference
                         old_end = cycle_data.get('endDate') or max(period_days)
                         old_stats = _calculate_cycle_stats({
                             **cycle_data,
                             'endDate': old_end
                         })
+
+                        # Real cycle length = days between old startDate and new startDate
+                        old_start_dt = datetime.datetime.strptime(cycle_data['startDate'], '%Y-%m-%d')
+                        new_start_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
+                        real_cycle_length = (new_start_dt - old_start_dt).days
+
                         old_ref.update({
                             'endDate': old_end,
                             'closed': True,
-                            'cycleLength': old_stats['cycleLength'],
+                            'cycleLength': real_cycle_length,
                             'periodDuration': old_stats['periodDuration'],
                             'spottingCount': old_stats['spottingCount'],
                         })
 
-                        # Create new cycle
                         new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                         new_cycle_ref.set({
                             'startDate': date_str,
@@ -331,23 +308,20 @@ def log_day(token_uid):
                             'spottingCount': 0,
                             'endoScore': None,
                             'riskLevel': None,
-                        })
+                        }, merge=True)
 
                         return jsonify({
                             'message': 'New cycle started',
                             'cycleId': f'cycle_{date_str}',
                             'newCycle': True
                         }), 201
-                    # else: same cycle, fall through
 
-                # ── Add period day to current cycle ──
                 update_data = {
                     f'days.{date_str}': day_entry,
                 }
                 if date_str not in period_days:
                     update_data['periodDays'] = firestore.ArrayUnion([date_str])
 
-                # Update endDate if this date is later than current endDate
                 current_end = cycle_data.get('endDate')
                 if not current_end or date_str > current_end:
                     update_data['endDate'] = date_str
@@ -361,7 +335,6 @@ def log_day(token_uid):
                 }), 200
 
             else:
-                # ── No current cycle exists → create first one ──
                 new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                 new_cycle_ref.set({
                     'startDate': date_str,
@@ -375,7 +348,7 @@ def log_day(token_uid):
                     'spottingCount': 0,
                     'endoScore': None,
                     'riskLevel': None,
-                })
+                }, merge=True)
 
                 return jsonify({
                     'message': 'First cycle started',
@@ -384,7 +357,6 @@ def log_day(token_uid):
                 }), 201
 
         else:
-            # ── Not a period day (spotting or just symptoms) ──
             if current_cycle:
                 update_data = {
                     f'days.{date_str}': day_entry,
@@ -402,7 +374,6 @@ def log_day(token_uid):
                     'newCycle': False
                 }), 200
             else:
-                # No cycle exists and not a period day — can't assign
                 return jsonify({
                     'error': 'No active cycle. Please log a period day first to start a cycle.'
                 }), 400
@@ -424,6 +395,11 @@ def log_symptoms(token_uid):
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
 
+        # Reject future dates
+        today_str = datetime.datetime.utcnow().strftime('%Y-%m-%d')
+        if date_str > today_str:
+            return jsonify({'error': 'Cannot log symptoms for a future date'}), 400
+
         err = _assert_owns(token_uid, uid)
         if err:
             return err
@@ -432,7 +408,6 @@ def log_symptoms(token_uid):
         if not current_cycle:
             return jsonify({'error': 'No active cycle. Please log a period day first.'}), 400
 
-        # Update only the symptoms field for this day
         current_cycle.reference.update({
             f'days.{date_str}.symptoms': symptoms,
         })
@@ -465,14 +440,23 @@ def get_current_cycle(uid, token_uid):
 
         cycle_data = current.to_dict()
 
-        # Calculate current cycle day
-        start_dt = datetime.datetime.strptime(cycle_data['startDate'], '%Y-%m-%d')
-        today = datetime.datetime.utcnow()
-        current_day = (today - start_dt).days + 1
+        # Ensure days dict is complete — fill from periodDays if missing
+        days = cycle_data.get('days', {})
+        for date in cycle_data.get('periodDays', []):
+            if date not in days:
+                days[date] = {'flow': 'medium'}
+        for date in cycle_data.get('spottingDays', []):
+            if date not in days:
+                days[date] = {'flow': 'spotting'}
+        cycle_data['days'] = days
+
+
+        start_dt = datetime.datetime.strptime(cycle_data['startDate'], '%Y-%m-%d').date()
+        today_date = datetime.datetime.utcnow().date()
+        current_day = (today_date - start_dt).days
 
         stats = _calculate_cycle_stats(cycle_data)
 
-        # Get average cycle length from closed cycles
         cycles_ref = db.collection('users').document(uid).collection('cycles')
         all_cycles = cycles_ref.order_by('startDate', direction=firestore.Query.DESCENDING).get()
         closed = [c.to_dict() for c in all_cycles if c.to_dict().get('closed', False)]
@@ -521,9 +505,16 @@ def get_cycle_history(uid, token_uid):
         for doc in results:
             c = doc.to_dict()
             c['id'] = doc.id
+            # Ensure days dict is complete — fill from periodDays if missing
+            days = c.get('days', {})
+            for date in c.get('periodDays', []):
+                if date not in days:
+                    days[date] = {'flow': 'medium'}
+            for date in c.get('spottingDays', []):
+                if date not in days:
+                    days[date] = {'flow': 'spotting'}
+            c['days'] = days
             cycles.append(c)
-
-        # Calculate averages from closed cycles
         closed = [c for c in cycles if c.get('closed', False)]
         avg_cycle_length = None
         avg_period_duration = None
@@ -547,14 +538,57 @@ def get_cycle_history(uid, token_uid):
         return jsonify({'error': str(e)}), 500
 
 
-# ── Health check ──
+@app.route('/api/cycle/<uid>/recalculate', methods=['POST'])
+@require_auth
+def recalculate_cycles(uid, token_uid):
+    """Recalculate cycleLength for all closed cycles using correct formula:
+    cycleLength = next cycle startDate - this cycle startDate
+    """
+    try:
+        err = _assert_owns(token_uid, uid)
+        if err:
+            return err
+
+        cycles_ref = db.collection('users').document(uid).collection('cycles')
+        results = cycles_ref.order_by('startDate', direction=firestore.Query.ASCENDING).get()
+
+        cycles = [(doc.id, doc.to_dict()) for doc in results]
+        updated = 0
+
+        for i, (doc_id, cycle_data) in enumerate(cycles):
+            if not cycle_data.get('closed', False):
+                continue  # skip open cycle
+
+            # Find the next cycle (the one after this one)
+            if i + 1 < len(cycles):
+                next_start = cycles[i + 1][1].get('startDate')
+            else:
+                next_start = None
+
+            if next_start:
+                this_start = cycle_data.get('startDate')
+                this_dt = datetime.datetime.strptime(this_start, '%Y-%m-%d')
+                next_dt = datetime.datetime.strptime(next_start, '%Y-%m-%d')
+                correct_length = (next_dt - this_dt).days
+
+                cycles_ref.document(doc_id).update({
+                    'cycleLength': correct_length
+                })
+                updated += 1
+
+        return jsonify({
+            'message': f'Recalculated {updated} cycles',
+            'updated': updated
+        }), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/health', methods=['GET'])
 def health():
     return jsonify({'status': 'ok', 'message': 'EndoAI backend is running'}), 200
 
 
-# ══════════════════════════════════════════════════════
-#  RUN SERVER
-# ══════════════════════════════════════════════════════
 if __name__ == '__main__':
     app.run(debug=True, port=PORT)
