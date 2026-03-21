@@ -1,14 +1,18 @@
-import { Preferences } from '@capacitor/preferences';
+import { firebaseAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from './firebase';
 
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = `http://${window.location.hostname}:5000/api`;
 
-async function getToken(): Promise<string | null> {
-    const { value } = await Preferences.get({ key: 'token' });
-    return value;
+/**
+ * Get the current Firebase ID token for API requests.
+ */
+async function getIdToken(): Promise<string | null> {
+    const user = firebaseAuth.currentUser;
+    if (!user) return null;
+    return user.getIdToken();
 }
 
 async function authHeaders(): Promise<Record<string, string>> {
-    const token = await getToken();
+    const token = await getIdToken();
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
     };
@@ -19,26 +23,57 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 export const api = {
+    /**
+     * Sign up: creates Firebase Auth account + Firestore profile.
+     */
     signup: async (name: string, email: string, password: string) => {
-        const res = await fetch(`${API_BASE_URL}/signup`, {
+        // 1. Create Firebase Auth account (client-side)
+        const userCredential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
+        const idToken = await userCredential.user.getIdToken();
+
+        // 2. Create Firestore profile via backend
+        const res = await fetch(`${API_BASE_URL}/create-profile`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, email, password }),
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ name }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Signup failed');
-        return data;
+        if (!res.ok) throw new Error(data.error || 'Failed to create profile');
+
+        return {
+            uid: userCredential.user.uid,
+            name,
+            email,
+        };
     },
 
+    /**
+     * Sign in: authenticates via Firebase Auth + fetches profile.
+     */
     signin: async (email: string, password: string) => {
-        const res = await fetch(`${API_BASE_URL}/signin`, {
+        // 1. Sign in via Firebase Auth (client-side)
+        const userCredential = await signInWithEmailAndPassword(firebaseAuth, email, password);
+        const idToken = await userCredential.user.getIdToken();
+
+        // 2. Fetch profile from backend
+        const res = await fetch(`${API_BASE_URL}/verify-token`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`,
+            },
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Sign in failed');
-        return data;
+
+        return {
+            uid: userCredential.user.uid,
+            name: data.name,
+            email,
+        };
     },
 
     getUserProfile: async (uid: string) => {
@@ -61,7 +96,7 @@ export const api = {
         return data;
     },
 
-    logDay: async (uid: string, date: string, dayData: { flow?: string | null }) => {
+    logDay: async (uid: string, date: string, dayData: any) => {
         const res = await fetch(`${API_BASE_URL}/log-day`, {
             method: 'POST',
             headers: await authHeaders(),

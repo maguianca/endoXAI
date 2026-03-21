@@ -20,10 +20,22 @@ const SignIn: React.FC = () => {
 
         try {
             const result = await api.signin(email, password);
-            await login(result.uid, result.name, result.email, result.token);
+            login(result.uid, result.name, result.email);
             history.replace('/home');
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Something went wrong');
+            const message = err instanceof Error ? err.message : 'Something went wrong';
+            // Make Firebase error messages more user-friendly
+            if (message.includes('auth/user-not-found') || message.includes('auth/invalid-credential')) {
+                setError('No account found with this email or incorrect password.');
+            } else if (message.includes('auth/wrong-password')) {
+                setError('Incorrect password.');
+            } else if (message.includes('auth/invalid-email')) {
+                setError('Please enter a valid email address.');
+            } else if (message.includes('auth/too-many-requests')) {
+                setError('Too many failed attempts. Please try again later.');
+            } else {
+                setError(message);
+            }
         } finally {
             setLoading(false);
         }
@@ -36,7 +48,7 @@ const SignIn: React.FC = () => {
 
                     {/*Logo*/}
                     <div className="login-logo-section">
-                        <img src="/logo.png" alt="endoAI" className="login-logo-img" />
+                        <img src="/logo.png" alt="endoXAI" className="login-logo-img" />
                     </div>
 
                     {/*Sign In card*/}

@@ -1,27 +1,278 @@
-import React from 'react';
-import { IonPage, IonContent } from '@ionic/react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { IonPage, IonContent, IonIcon, useIonViewWillEnter } from '@ionic/react';
+import {
+    analyticsOutline,
+    shieldCheckmarkOutline,
+    alertCircleOutline,
+    calendarOutline,
+    medkitOutline,
+    chevronForwardOutline,
+    sparklesOutline
+} from 'ionicons/icons';
+import { useAuth } from '../useAuth';
+import api from '../firebaseConfig';
 import './Insights.css';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const Insights: React.FC = () => {
+    const { uid, name: userName } = useAuth();
+    const [currentCycle, setCurrentCycle] = useState<any>(null);
+    const [history, setHistory] = useState<any[]>([]);
+    const [profile, setProfile] = useState<any>(null);
+    const [stats, setStats] = useState({
+        avgCycle: '—',
+        avgPeriod: '—',
+    });
+    const [loading, setLoading] = useState(true);
+    const [exporting, setExporting] = useState(false);
+
+    const loadInsights = useCallback(async () => {
+        if (!uid) return;
+        setLoading(true);
+        try {
+            const h = await api.getCycleHistory(uid);
+            setHistory(h.cycles || []);
+            setStats({
+                avgCycle: h.avgCycleLength ? `${h.avgCycleLength}` : '—',
+                avgPeriod: h.avgPeriodDuration ? `${h.avgPeriodDuration}` : '—',
+            });
+
+            const current = await api.getCurrentCycle(uid);
+            if (current.hasCycle) {
+                setCurrentCycle(current);
+            }
+
+            const pData = await api.getUserProfile(uid);
+            setProfile(pData.profile || {});
+        } catch (err) {
+            console.error('Failed to load insights:', err);
+        } finally {
+            setLoading(false);
+        }
+    }, [uid]);
+
+    useEffect(() => { loadInsights(); }, [loadInsights]);
+    useIonViewWillEnter(() => { loadInsights(); });
+
+    const getSymptoms = () => {
+        if (!currentCycle || !currentCycle.days) return [];
+        const set = new Set<string>();
+        Object.values(currentCycle.days).forEach((day: any) => {
+            if (day.symptoms) day.symptoms.forEach((s: string) => set.add(s));
+        });
+        return Array.from(set);
+    };
+
+    const symptoms = getSymptoms();
+    const score = currentCycle?.endoScore ?? 0;
+    const riskLevel = currentCycle?.riskLevel || 'Unknown';
+
+    const radius = 60;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (score / 100) * circumference;
+
+    const generatePDF = async () => {
+        if (!uid || !currentCycle) return;
+        setExporting(true);
+        try {
+            const doc = new jsPDF();
+            const pageWidth = doc.internal.pageSize.getWidth();
+
+            // --- HEADER ---
+            doc.setFontSize(22);
+            doc.setTextColor(191, 149, 0); // Gold
+            doc.text('EndoXAI Medical Report', 14, 20);
+
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 27);
+
+            // --- PATIENT INFO ---
+            doc.setDrawColor(230);
+            doc.line(14, 32, pageWidth - 14, 32);
+
+            doc.setFontSize(12);
+            doc.setTextColor(0);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Patient Demographics', 14, 42);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(10);
+            const pName = userName || 'User';
+
+            doc.text(`Name: ${pName}`, 14, 50);
+            doc.text(`Age: ${profile?.age || '—'} years`, 14, 56);
+            doc.text(`Height: ${profile?.height || '—'} cm`, 80, 50);
+            doc.text(`Weight: ${profile?.weight || '—'} kg`, 80, 56);
+
+            // --- RISK SCORE ---
+            doc.setFont('helvetica', 'bold');
+            doc.text('AI Screening Results', 14, 70);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Risk Score: ${Math.round(score)}%`, 14, 78);
+            doc.text(`Classification: ${riskLevel} Risk`, 14, 84);
+
+            // --- CYCLES TABLE ---
+            doc.setFont('helvetica', 'bold');
+            doc.text('Menstrual History (Last 3 Cycles)', 14, 100);
+
+            const last3 = history.slice(0, 3);
+            const tableData = last3.map(c => {
+                const symptomList: string[] = [];
+                if (c.days) {
+                    Object.values(c.days).forEach((d: any) => {
+                        if (d.symptoms) d.symptoms.forEach((s: string) => symptomList.push(s));
+                    });
+                }
+                const uniqueSymptoms = Array.from(new Set(symptomList)).slice(0, 4).join(', ');
+
+                return [
+                    c.startDate,
+                    c.cycleLength ? `${c.cycleLength}d` : 'Current',
+                    c.periodDuration ? `${c.periodDuration}d` : '—',
+                    c.spottingCount || 0,
+                    uniqueSymptoms || 'No symptoms'
+                ];
+            });
+
+            autoTable(doc, {
+                startY: 105,
+                head: [['Start Date', 'Cycle Len', 'Period Dur', 'Spotting', 'Top Symptoms']],
+                body: tableData,
+                headStyles: { fillColor: [191, 149, 0] },
+                theme: 'striped'
+            });
+
+            // --- SHAP EXPLANATION ---
+            const finalY = (doc as any).lastAutoTable.finalY || 150;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Clinical Explainability (AI Markers)', 14, finalY + 15);
+
+            const shapMarkers = (currentCycle.shapMarkers || []).slice(0, 8);
+            if (shapMarkers.length > 0) {
+                const shapTable = shapMarkers.map((m: any) => [
+                    m.name,
+                    m.impact > 0 ? `+${m.impact.toFixed(2)}` : m.impact.toFixed(2),
+                    m.impact > 0 ? 'Increases Risk' : 'Decreases Risk'
+                ]);
+
+                autoTable(doc, {
+                    startY: finalY + 20,
+                    head: [['Feature/Symptom', 'SHAP Value', 'Influence']],
+                    body: shapTable,
+                    headStyles: { fillColor: [80, 80, 80] },
+                    alternateRowStyles: { fillColor: [250, 250, 250] }
+                });
+            } else {
+                doc.setFont('helvetica', 'italic');
+                doc.text('No explainability markers available for current cycle.', 14, finalY + 25);
+            }
+
+            doc.save(`EndoXAI_Report_${pName}_${new Date().toISOString().split('T')[0]}.pdf`);
+        } catch (err) {
+            console.error('PDF Error:', err);
+        } finally {
+            setExporting(false);
+        }
+    };
+
     return (
         <IonPage>
-            <IonContent className="insights-background">
-                <div className="insights-header">
-                    <h1>Insights</h1>
-                </div>
-                <div className="insights-content">
-                    <div className="insights-card">
-                        <h3>Average cycle length</h3>
-                        <span className="insights-value">—</span>
+            <IonContent className="endo-background" scrollY={true}>
+
+
+                <div className="insights-scroll-area">
+
+                    {/* ──── HERO RISK CARD ──── */}
+                    <div className="premium-card risk-hero">
+
+                        <div className="gauge-section">
+                            <div className="svg-container">
+                                <svg width="150" height="150">
+                                    <circle className="gauge-bg" cx="75" cy="75" r={radius} />
+                                    <circle
+                                        className="gauge-progress"
+                                        cx="75" cy="75" r={radius}
+                                        strokeDasharray={circumference}
+                                        strokeDashoffset={strokeDashoffset}
+                                        transform="rotate(-90 75 75)"
+                                    />
+                                </svg>
+                                <div className="gauge-center">
+                                    <span className="gauge-percent">{Math.round(score)}%</span>
+                                    <span className="gauge-label">PROBABILITY</span>
+                                </div>
+                            </div>
+
+                            <div className="risk-badge-info">
+                                <div className={`risk-level-banner ${riskLevel.toLowerCase()}`}>
+                                    {riskLevel} RISK
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 📊 SHAP EXPLAINABILITY SECTION 📊 */}
+                        {((currentCycle?.shapMarkers?.length || 0) > 0) && (
+                            <div className="xai-lite-section">
+                                <h5 className="xai-title">FACTORS INCREASING RISK</h5>
+                                <div className="shap-list">
+                                    {(currentCycle.shapMarkers as any[]).slice(0, 5).map((m, i) => (
+                                        <div key={i} className="shap-item">
+                                            <div className="shap-label-row">
+                                                <span className="symptom-name">{m.name}</span>
+                                                <span className={`symptom-impact ${m.impact > 0 ? 'impact-txt-pos' : 'impact-txt-neg'}`}>
+                                                    {m.impact > 0 ? '+' : '-'}{Math.abs(m.impact).toFixed(1)}
+                                                </span>
+                                            </div>
+                                            <div className="impact-bar-track">
+                                                <div
+                                                    className={`impact-bar-fill ${m.impact > 0 ? 'impact-pos' : 'impact-neg'}`}
+                                                    style={{ width: `${Math.min(Math.abs(m.impact) * 20, 100)}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="xai-footer">Impact values based on CatBoost & SHapley calculations for this cycle.</p>
+                            </div>
+                        )}
                     </div>
-                    <div className="insights-card">
-                        <h3>Average period duration</h3>
-                        <span className="insights-value">—</span>
+
+                    {/* ──── STATISTICS GRID ──── */}
+                    <div className="stats-grid-row">
+                        <div className="premium-card mini-stat">
+                            <div className="mini-stat-icon p-icon"><IonIcon icon={analyticsOutline} /></div>
+                            <div className="mini-stat-data">
+                                <span className="ms-val">{stats.avgCycle} d</span>
+                                <span className="ms-lbl">Avg. Cycle</span>
+                            </div>
+                        </div>
+                        <div className="premium-card mini-stat">
+                            <div className="mini-stat-icon s-icon"><IonIcon icon={calendarOutline} /></div>
+                            <div className="mini-stat-data">
+                                <span className="ms-val">{stats.avgPeriod} d</span>
+                                <span className="ms-lbl">Avg. Period</span>
+                            </div>
+                        </div>
                     </div>
-                    <div className="insights-card">
-                        <h3>Common symptoms</h3>
-                        <span className="insights-value">No data yet</span>
+
+                    {/* ──── MEDICAL ADVISORY ──── */}
+                    <div className="premium-card advisory-card">
+                        <div className="advisory-title">
+                            <IonIcon icon={medkitOutline} />
+                            <h4>What does this mean?</h4>
+                        </div>
+                        <p className="advisory-text">
+                            Scores above 80% suggest patterns associated with endometriosis.
+                            We recommend exporting this report for your next gynecological checkup.
+                        </p>
+                        <button className="action-link" onClick={generatePDF} disabled={exporting}>
+                            {exporting ? 'Generating PDF...' : 'Share report with doctor'} <IonIcon icon={chevronForwardOutline} />
+                        </button>
                     </div>
+
+                    <div className="page-footer-spacer" />
                 </div>
             </IonContent>
         </IonPage>

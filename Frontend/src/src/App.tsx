@@ -1,3 +1,4 @@
+import React from 'react';
 import { Redirect, Route, Switch } from 'react-router-dom';
 import {
     IonApp, IonRouterOutlet, IonTabs, IonTabBar, IonTabButton,
@@ -14,6 +15,7 @@ import SignUp from './pages/SignUp';
 import SignIn from './pages/SignIn';
 import LogSymptoms from './pages/LogSymptoms';
 import { AuthProvider } from './AuthContext';
+import { CycleProvider } from './contexts/CycleContext';
 import { useAuth } from './useAuth';
 
 import '@ionic/react/css/core.css';
@@ -28,8 +30,10 @@ import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
 import '@ionic/react/css/palettes/dark.system.css';
 import './theme/variables.css';
+import './index.css'; // ✨ NEW: Activăm Refitting-ul de Design! ✨
 
 setupIonicReact();
+
 const AppRoutes: React.FC = () => {
     const { isLoggedIn } = useAuth();
 
@@ -91,7 +95,9 @@ const AppRoutes: React.FC = () => {
 const App: React.FC = () => (
     <IonApp>
         <AuthProvider>
-            <AppRoutes />
+            <CycleProvider>
+                <AppRoutes />
+            </CycleProvider>
         </AuthProvider>
     </IonApp>
 );

@@ -4,8 +4,9 @@ import { arrowBack, searchOutline, chevronDownOutline, chevronUpOutline, checkma
 import { useHistory, useLocation } from 'react-router-dom';
 import { useAuth } from '../useAuth';
 import api from '../firebaseConfig';
+import { todayLocalISO, parseISO, getMonthYearLabel } from '../lib/dateUtils';
+import { useCycleStore } from '../store/cycleStore';
 import './LogSymptoms.css';
-
 
 interface SymptomCategory {
     id: string;
@@ -16,39 +17,48 @@ interface SymptomCategory {
 
 const CATEGORIES: SymptomCategory[] = [
     {
-        id: 'bleeding',
+        id: 'pain_menstrual',
         emoji: '🩸',
-        title: 'Bleeding & Period',
+        title: 'Period & Pain',
         symptoms: [
             'Menstrual pain (Dysmenorrhea)',
             'Painful cramps during period',
             'Heavy / Extreme menstrual bleeding',
-            'Constant bleeding',
-            'Bleeding',
-            'Irregular / Missed periods',
-            'Abnormal uterine bleeding',
-            'Excessive bleeding',
             'Menstrual clots',
             'Long menstruation',
-            'Cramping',
+            'Irregular / Missed periods',
         ],
     },
     {
-        id: 'pain',
+        id: 'pain_general',
         emoji: '😣',
-        title: 'Pain',
+        title: 'Physical Pain',
         symptoms: [
-            'Lower back pain',
-            'Back pain',
-            'Abdominal pain / pressure',
             'Pain / Chronic pain',
-            'Pelvic pain',
             'Extreme / Severe pain',
             'Sharp / Stabbing pain',
-            'Leg pain',
-            'Hip pain',
-            'Painful urination',
-            'Vaginal pain / pressure',
+            'Pelvic pain',
+            'Abdominal pain / pressure',
+            'Lower back pain',
+            'Back pain',
+            'Cramping',
+            'Stomach cramping',
+        ],
+    },
+    {
+        id: 'sex_repro',
+        emoji: '🩺',
+        title: 'Reproductive Health',
+        symptoms: [
+            'Painful / Burning pain during sex (Dyspareunia)',
+            'Pain after Intercourse',
+            'Abdominal Cramps during Intercourse',
+            'Vaginal Pain/Pressure',
+            'Painful ovulation',
+            'Ovarian cysts',
+            'Cysts (unspecified)',
+            'Infertility',
+            'Hormonal problems',
         ],
     },
     {
@@ -56,70 +66,32 @@ const CATEGORIES: SymptomCategory[] = [
         emoji: '🫄',
         title: 'Digestive & GI',
         symptoms: [
-            'IBS-like symptoms',
-            'Painful bowel movements',
-            'Digestive / GI problems',
-            'Bowel pain',
             'Bloating',
-            'Nausea',
             'Constipation / Chronic constipation',
-            'Stomach cramping',
-            'Vomiting / constant vomiting',
             'Diarrhea',
-            'Irritable Bowel Syndrome (IBS)',
-            'Loss of appetite',
+            'Painful bowel movements',
+            'IBS-like symptoms',
+            'Digestive / GI problems',
+            'Nausea',
         ],
     },
     {
-        id: 'gynecological',
-        emoji: '🩺',
-        title: 'Gynecological',
-        symptoms: [
-            'Ovarian cysts',
-            'Cysts (unspecified)',
-            'Painful / Burning pain during sex (Dyspareunia)',
-            'Painful ovulation',
-            'Infertility',
-            'Fertility issues',
-            'Abdominal cramps during intercourse',
-            'Pain after intercourse',
-            'Hormonal problems',
-        ],
-    },
-    {
-        id: 'energy',
+        id: 'energy_mood',
         emoji: '😴',
-        title: 'Energy & Sleep',
+        title: 'Energy & Mood',
         symptoms: [
             'Fatigue / Chronic fatigue',
-            'Insomnia / Sleeplessness',
             'Decreased energy / Exhaustion',
-            'Syncope (fainting, passing out)',
-            'Dizziness',
-        ],
-    },
-    {
-        id: 'mood',
-        emoji: '🧠',
-        title: 'Mood & Mental Health',
-        symptoms: [
-            'Anxiety',
-            'Depression',
             'Mood swings',
+            'Anxiety',
         ],
     },
     {
-        id: 'general',
+        id: 'other',
         emoji: '🤒',
-        title: 'General Health',
+        title: 'Other Symptoms',
         symptoms: [
-            'Fever',
-            'Migraines',
-            'Headaches',
             'Acne / pimples',
-            'Malaise / Sickness',
-            'Feeling sick',
-            'Anaemia / Iron deficiency',
         ],
     },
 ];
@@ -128,25 +100,25 @@ const LogSymptoms: React.FC = () => {
     const history = useHistory();
     const location = useLocation();
     const { uid } = useAuth();
+    const fetchAll = useCycleStore(s => s.fetchAll);
     const [selected, setSelected] = useState<Set<string>>(new Set());
-    const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['bleeding']));
+    const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['pain_menstrual']));
     const [search, setSearch] = useState('');
     const [saving, setSaving] = useState(false);
 
-    // Read date from query param or default to today
+    // Read date from query param or default to today (using todayLocalISO)
     const dateStr = useMemo(() => {
         const params = new URLSearchParams(location.search);
         const d = params.get('date');
         if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
-        const now = new Date();
-        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        return todayLocalISO();
     }, [location.search]);
 
-    // Format for display
+    // Format for display (using dateUtils)
     const displayDate = useMemo(() => {
-        const [y, m, d] = dateStr.split('-').map(Number);
-        const date = new Date(y, m - 1, d);
-        return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+        const { year, month, day } = parseISO(dateStr);
+        const monthLabel = getMonthYearLabel(year, month).split(' ')[0];
+        return `${monthLabel} ${day}, ${year}`;
     }, [dateStr]);
 
     // Load existing symptoms for this date from backend
@@ -191,6 +163,8 @@ const LogSymptoms: React.FC = () => {
         try {
             const symptoms = Array.from(selected);
             await api.logSymptoms(uid, dateStr, symptoms);
+            // Forțează împrospătarea agendei aplicației tatic al calendarului înainte să închidă ecranul!
+            await fetchAll(uid, true);
             history.goBack();
         } catch (err) {
             console.error('Failed to save symptoms:', err);

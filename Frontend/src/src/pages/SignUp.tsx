@@ -21,10 +21,20 @@ const SignUp: React.FC = () => {
 
         try {
             const result = await api.signup(name, email, password);
-            await login(result.uid, result.name, result.email, result.token);
+            login(result.uid, result.name, result.email);
             history.replace('/home');
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Something went wrong');
+            const message = err instanceof Error ? err.message : 'Something went wrong';
+            // Make Firebase error messages more user-friendly
+            if (message.includes('auth/email-already-in-use')) {
+                setError('This email is already registered.');
+            } else if (message.includes('auth/weak-password')) {
+                setError('Password should be at least 6 characters.');
+            } else if (message.includes('auth/invalid-email')) {
+                setError('Please enter a valid email address.');
+            } else {
+                setError(message);
+            }
         } finally {
             setLoading(false);
         }

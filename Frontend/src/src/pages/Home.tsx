@@ -1,13 +1,12 @@
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import {
     IonPage, IonContent, IonIcon,
     useIonViewWillEnter
 } from '@ionic/react';
 import { calendarOutline, createOutline } from 'ionicons/icons';
 import { useHistory } from 'react-router-dom';
-import { Preferences } from '@capacitor/preferences';
-import { useAuth } from '../useAuth';
-import api from '../firebaseConfig';
+import { useAuth } from '../useAuth'; // Am adăugat importul lipsă!
+import { useCycleStore } from '../store/cycleStore';
 import './Home.css';
 
 const WEEKDAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -33,43 +32,17 @@ const Home: React.FC = () => {
     const { uid, name } = useAuth();
     const history = useHistory();
     const userName = name || 'User';
-    const [currentCycleDay, setCurrentCycleDay] = useState(0);
-    const [totalCycleDays, setTotalCycleDays] = useState(28);
-    const [periodDaysCount, setPeriodDaysCount] = useState<number | null>(null);
-    const [cycleLength, setCycleLength] = useState<number | null>(null);
 
-    const loadCycleInfo = useCallback(async () => {
-        if (!uid) return;
-        try {
-            // Fix existing cycles with wrong cycleLength — run only once
-            const { value: recalcDone } = await Preferences.get({ key: 'cyclesRecalculated' });
-            if (!recalcDone) {
-                await api.recalculateCycles(uid);
-                await Preferences.set({ key: 'cyclesRecalculated', value: 'true' });
-            }
+    const currentCycle = useCycleStore(s => s.currentCycle);
+    const fetchAll = useCycleStore(s => s.fetchAll);
 
-            const data = await api.getCurrentCycle(uid);
-            if (data.hasCycle && data.startDate) {
-                // Use currentCycleDay from backend (avoids timezone issues)
-                setCurrentCycleDay(data.currentCycleDay ?? 0);
+    useEffect(() => { if (uid) fetchAll(uid); }, [uid, fetchAll]);
+    useIonViewWillEnter(() => { if (uid) fetchAll(uid); });
 
-                // Period days count from current cycle
-                const pDays = data.periodDays?.length || 0;
-                setPeriodDaysCount(pDays);
-
-                // Avg cycle length from closed cycles
-                if (data.avgCycleLength) {
-                    setTotalCycleDays(data.avgCycleLength);
-                    setCycleLength(data.avgCycleLength);
-                }
-            }
-        } catch (err) {
-            console.error('Failed to load cycle info:', err);
-        }
-    }, [uid]);
-
-    useEffect(() => { loadCycleInfo(); }, [loadCycleInfo]);
-    useIonViewWillEnter(() => { loadCycleInfo(); });
+    const currentCycleDay = currentCycle?.currentCycleDay || 0;
+    const totalCycleDays = currentCycle?.avgCycleLength || 28;
+    const periodDaysCount = currentCycle?.periodDays?.length || 0;
+    const cycleLength = currentCycle?.avgCycleLength || null;
 
     const carouselDays = useMemo(() => generateDays(12), []);
 
@@ -80,7 +53,6 @@ const Home: React.FC = () => {
     const progressFraction = Math.min(currentCycleDay / totalCycleDays, 1);
     const dashOffset = circumference * (1 - progressFraction);
 
-
     const navigateToCalendar = () => {
         history.push('/calendar');
     };
@@ -88,7 +60,6 @@ const Home: React.FC = () => {
     return (
         <IonPage>
             <IonContent className="endo-background" scrollY={true}>
-
                 <div className="home-header">
                     <div className="home-greeting">
                         <p className="home-hello">Hello,</p>
@@ -121,14 +92,8 @@ const Home: React.FC = () => {
 
                 <div className="circle-container">
                     <div className="tracker-ring-wrapper">
-
                         <svg className="tracker-svg" viewBox={`0 0 ${ringSize} ${ringSize}`}>
-                            <circle
-                                className="ring-bg"
-                                cx={center}
-                                cy={center}
-                                r={ringRadius}
-                            />
+                            <circle className="ring-bg" cx={center} cy={center} r={ringRadius} />
                             <circle
                                 className="ring-progress"
                                 cx={center}
@@ -138,7 +103,6 @@ const Home: React.FC = () => {
                                 strokeDashoffset={dashOffset}
                             />
                         </svg>
-
                         <div className="circle-inner">
                             <p className="circle-top-text">Since last period started</p>
                             <span className="circle-big-number">{currentCycleDay}</span>
@@ -147,7 +111,6 @@ const Home: React.FC = () => {
                     </div>
                 </div>
 
-                {/*Action Card */}
                 <div className="bottom-card">
                     <h3 className="bottom-card-title">🎗️ How do you feel today?</h3>
                     <p className="bottom-card-subtitle">Track your daily symptoms to help monitor your endometriosis patterns.</p>
@@ -155,9 +118,7 @@ const Home: React.FC = () => {
                         <IonIcon icon={createOutline} className="bottom-card-action-icon" />
                         <span className="bottom-card-action-text">Log your symptoms</span>
                     </div>
-
                     <div className="bottom-card-divider"></div>
-
                     <div className="bottom-card-stats">
                         <div className="bottom-card-stat">
                             <span className="stat-value">{cycleLength ? `${cycleLength}` : '—'}</span>
@@ -175,7 +136,6 @@ const Home: React.FC = () => {
                         </div>
                     </div>
                 </div>
-
             </IonContent>
         </IonPage>
     );

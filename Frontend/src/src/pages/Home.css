@@ -209,12 +209,27 @@
     align-items: center;
     margin-top: 20px;
     padding: 0 20px;
+    container-type: inline-size;
+    container-name: circle-wrapper;
+    width: 100%;
 }
 
 .tracker-ring-wrapper {
     position: relative;
-    width: 280px;
-    height: 280px;
+    width: min(280px, 85cqw);
+    height: min(280px, 85cqw);
+    /* 85cqw = 85% of container width, ensures it never overflows */
+}
+
+/* Response handling inside the box */
+@container circle-wrapper (max-width: 320px) {
+    .circle-big-number {
+        font-size: 3.5rem;
+    }
+
+    .circle-days-label {
+        font-size: 0.9rem;
+    }
 }
 
 /* The SVG ring */
@@ -241,12 +256,6 @@
     transition: stroke-dashoffset 1s ease-out;
 }
 
-/* Current position dot on the arc */
-.ring-dot {
-    fill: #FFC107;
-    filter: drop-shadow(0 0 6px rgba(255, 193, 7, 0.6));
-}
-
 /* Inner content of the circle */
 .circle-inner {
     position: absolute;
@@ -267,7 +276,7 @@
 
 .circle-top-text {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.80rem;
     color: #4A3B42;
     font-weight: 500;
     letter-spacing: 0.3px;
@@ -283,7 +292,6 @@
     margin: -2px 0 -4px;
 }
 
-
 .circle-days-label {
     font-size: 1.15rem;
     font-weight: 700;
@@ -291,8 +299,6 @@
     letter-spacing: 3px;
     text-transform: uppercase;
 }
-
-
 
 /*Action card*/
 .bottom-card {
@@ -344,7 +350,6 @@
     letter-spacing: 0.3px;
 }
 
-/* Subtitle in the card */
 .bottom-card-subtitle {
     margin: 4px 0 12px;
     font-size: 0.85rem;
@@ -353,7 +358,6 @@
     font-weight: 400;
 }
 
-/* Divider */
 .bottom-card-divider {
     height: 1.5px;
     background: linear-gradient(90deg, transparent, #FFC107, transparent);
@@ -361,7 +365,6 @@
     opacity: 0.5;
 }
 
-/* Stats row */
 .bottom-card-stats {
     display: flex;
     align-items: center;
@@ -394,8 +397,6 @@
     height: 36px;
     background: #f0e0e4;
 }
-
-
 
 /*Animations*/
 @keyframes fadeSlideUp {

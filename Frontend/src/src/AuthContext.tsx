@@ -1,13 +1,14 @@
 import React, { createContext, useState, useEffect } from 'react';
-import { Preferences } from '@capacitor/preferences';
+import { firebaseAuth, onAuthStateChanged, signOut, type User } from './firebase';
 
 interface AuthContextType {
     isLoggedIn: boolean;
     uid: string | null;
     name: string | null;
     email: string | null;
-    token: string | null;
-    login: (uid: string, name: string, email: string, token: string) => Promise<void>;
+    firebaseUser: User | null;
+    setName: (name: string) => void;
+    login: (uid: string, name: string, email: string) => void;
     logout: () => Promise<void>;
 }
 
@@ -16,8 +17,9 @@ const AuthContext = createContext<AuthContextType>({
     uid: null,
     name: null,
     email: null,
-    token: null,
-    login: async () => { },
+    firebaseUser: null,
+    setName: () => { },
+    login: () => { },
     logout: async () => { },
 });
 
@@ -25,55 +27,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [uid, setUid] = useState<string | null>(null);
     const [name, setName] = useState<string | null>(null);
     const [email, setEmail] = useState<string | null>(null);
-    const [token, setToken] = useState<string | null>(null);
+    const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+    const [loading, setLoading] = useState(true);
 
+    // Listen to Firebase Auth state changes
     useEffect(() => {
-        const loadSession = async () => {
-            const { value: savedUid } = await Preferences.get({ key: 'uid' });
-            const { value: savedName } = await Preferences.get({ key: 'name' });
-            const { value: savedEmail } = await Preferences.get({ key: 'email' });
-            const { value: savedToken } = await Preferences.get({ key: 'token' });
-
-            if (savedUid && savedToken) {
-                setUid(savedUid);
-                setName(savedName);
-                setEmail(savedEmail);
-                setToken(savedToken);
+        const unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => {
+            if (user) {
+                setUid(user.uid);
+                setEmail(user.email);
+                setFirebaseUser(user);
+                
+                // NEW: Fetch real profile name from our backend/Firestore
+                try {
+                    const token = await user.getIdToken();
+                    const res = await fetch(`http://${window.location.hostname}:5000/api/user/${user.uid}`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (res.ok) {
+                        const profile = await res.json();
+                        if (profile.name) setName(profile.name);
+                    }
+                } catch (err) {
+                    console.error('Failed to auto-fetch profile name:', err);
+                }
+            } else {
+                setUid(null);
+                setName(null);
+                setEmail(null);
+                setFirebaseUser(null);
             }
-        };
-        loadSession();
+            setLoading(false);
+        });
+        return () => unsubscribe();
     }, []);
 
-    const login = async (newUid: string, newName: string, newEmail: string, newToken: string) => {
-        await Preferences.set({ key: 'uid', value: newUid });
-        await Preferences.set({ key: 'name', value: newName });
-        await Preferences.set({ key: 'email', value: newEmail });
-        await Preferences.set({ key: 'token', value: newToken });
+    const login = (newUid: string, newName: string, newEmail: string) => {
         setUid(newUid);
         setName(newName);
         setEmail(newEmail);
-        setToken(newToken);
     };
 
     const logout = async () => {
-        await Preferences.remove({ key: 'uid' });
-        await Preferences.remove({ key: 'name' });
-        await Preferences.remove({ key: 'email' });
-        await Preferences.remove({ key: 'token' });
+        await signOut(firebaseAuth);
         setUid(null);
         setName(null);
         setEmail(null);
-        setToken(null);
+        setFirebaseUser(null);
     };
 
-    const isLoggedIn = !!token;
+    const isLoggedIn = !!uid;
+
+    if (loading) {
+        return null; // or a loading spinner
+    }
 
     return (
-        <AuthContext.Provider value={{ isLoggedIn, uid, name, email, token, login, logout }}>
+        <AuthContext.Provider value={{ isLoggedIn, uid, name, email, firebaseUser, setName, login, logout }}>
             {children}
         </AuthContext.Provider>
     );
 };
 
 export default AuthContext;
-

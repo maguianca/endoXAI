@@ -1,0 +1,100 @@
+/* Core Ionic CSS */
+@import '@ionic/react/css/core.css';
+@import '@ionic/react/css/normalize.css';
+@import '@ionic/react/css/structure.css';
+@import '@ionic/react/css/typography.css';
+@import '@ionic/react/css/padding.css';
+@import '@ionic/react/css/float-elements.css';
+@import '@ionic/react/css/text-alignment.css';
+@import '@ionic/react/css/text-transformation.css';
+@import '@ionic/react/css/flex-utils.css';
+@import '@ionic/react/css/display.css';
+
+:root {
+  /* 🎨 Primary Palette - Blush & Gold */
+  --color-primary: #A4215B;
+  --color-primary-light: #FCE4EC;
+  --color-gold: #FFC107;
+  --color-gold-light: #FFF3D6;
+  
+  /* 🩸 Menstrual Flow Tokens (Pastel Bloom Theme) */
+  --flow-heavy: #D67690;  
+  --flow-medium: #EAA0B8; 
+  --flow-light: #FAD2E1;  
+  --flow-none: transparent;
+
+  /* 📄 Text Colors - Dark Plum */
+  --color-text: #4A3B43;
+  --color-text-muted: #8E7C84;
+  
+  /* 🏗️ Surfaces & Backgrounds */
+  --color-surface: #FFFFFF;
+  --color-bg-gradient: linear-gradient(175deg, #FFF8E7 0%, #FFF3D6 45%, #FFEEC4 100%);
+  
+  /* 📏 Spacing & Radii */
+  --radius-lg: 32px;
+  --radius-md: 20px;
+  --shadow-lux: 0 10px 40px rgba(164, 33, 91, 0.06);
+}
+
+/* 🏔️ Clase Globale pentru Refitting */
+.endo-page-content {
+  --background: var(--color-bg-gradient);
+}
+
+.endo-header {
+  padding: 60px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.endo-header h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--color-text);
+  letter-spacing: -0.5px;
+}
+
+.endo-header p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.endo-card {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lux);
+  padding: 24px;
+  margin: 16px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+/* 💍 SYMPTOMS INDICATOR (Golden Halo) — Global Garanție 💍 */
+.cal-cell--has-symptoms .cal-number-wrapper {
+  box-shadow: 0 0 0 2px #FFC107 !important; /* Inel auriu „nepieritor” de 2px */
+  z-index: 10 !important;
+  border-radius: 50% !important;
+}
+
+.endo-btn-primary {
+  background: linear-gradient(135deg, var(--color-primary), #C2476D);
+  color: white;
+  border-radius: 18px;
+  font-weight: 800;
+  box-shadow: 0 6px 20px rgba(164, 33, 91, 0.2);
+}
+
+/* 🚨 FIX: Forțăm navigația să fie deasupra oricărui strat de design 🚨 */
+ion-tab-bar {
+  z-index: 999 !important;
+  position: relative;
+}
+
+ion-tab-button {
+  --ripple-color: var(--color-primary);
+  pointer-events: auto !important;
+}

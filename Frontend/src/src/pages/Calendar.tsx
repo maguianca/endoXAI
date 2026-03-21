@@ -1,436 +1,347 @@
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import {
-    IonPage, IonContent, IonIcon,
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { 
+    IonPage, IonHeader, IonContent, IonIcon, 
     IonInfiniteScroll, IonInfiniteScrollContent,
-    useIonViewWillEnter
+    useIonViewWillEnter 
 } from '@ionic/react';
-import { closeCircleOutline } from 'ionicons/icons';
-import { Preferences } from '@capacitor/preferences';
+import { 
+    arrowBack
+} from 'ionicons/icons';
 import { useHistory } from 'react-router-dom';
 import { useAuth } from '../useAuth';
-import api from '../firebaseConfig';
+import { useCycleStore } from '../store/cycleStore';
+import { buildWeekRows } from '../lib/calendarGrid';
+import { todayLocalISO, parseISO, getMonthYearLabel } from '../lib/dateUtils';
 import './Calendar.css';
 
-const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-
-const MONTH_NAMES = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+// Cele mai comune simptome pentru logare rapidă
+const QUICK_SYMPTOMS = [
+    'Painful cramps during period',
+    'Bloating',
+    'Fatigue / Chronic fatigue',
+    'Pelvic pain',
+    'Abdominal pain / pressure',
+    'Mood swings'
 ];
-
-const FLOW_OPTIONS = [
-    { value: 'heavy', label: 'Heavy', color: '#8B1A4A' },
-    { value: 'medium', label: 'Medium', color: '#C2476D' },
-    { value: 'light', label: 'Light', color: '#E8A0B8' },
-    { value: 'spotting', label: 'Spotting', color: '#E8883A' },
-];
-
-
-function getDaysInMonth(year: number, month: number) {
-    return new Date(year, month + 1, 0).getDate();
-}
-
-function getFirstDayOfMonth(year: number, month: number) {
-    const day = new Date(year, month, 1).getDay();
-    return day === 0 ? 6 : day - 1;
-}
-
-function formatDate(year: number, month: number, day: number) {
-    return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function todayStr() {
-    const t = new Date();
-    return formatDate(t.getFullYear(), t.getMonth(), t.getDate());
-}
-
-
-interface DayData {
-    flow?: string | null;
-    symptoms?: string[];
-}
 
 interface MonthGridProps {
     year: number;
     month: number;
-    today: Date;
     selectedDate: string | null;
-    flowMap: Record<string, string | null>;  // date → flow type
-    loggedDates: Set<string>;
     onSelectDate: (date: string) => void;
 }
 
-const MonthGrid: React.FC<MonthGridProps> = React.memo(({
-    year, month, today, selectedDate,
-    flowMap, loggedDates, onSelectDate
-}) => {
-    const daysInMonth = getDaysInMonth(year, month);
-    const firstDay = getFirstDayOfMonth(year, month);
-    const todayS = formatDate(today.getFullYear(), today.getMonth(), today.getDate());
+const MonthGrid: React.FC<MonthGridProps> = ({ year, month, selectedDate, onSelectDate }) => {
+    const today = todayLocalISO();
+    const flowMapValue = useCycleStore(s => s.flowMap);
+    const daysDataValue = useCycleStore(s => s.daysData);
+    const loggedDatesSet = useMemo(() => new Set(Object.keys(daysDataValue)), [daysDataValue]);
 
-    const cells: React.ReactNode[] = [];
-
-    for (let i = 0; i < firstDay; i++) {
-        cells.push(<div key={`empty-${i}`} className="cal-cell cal-cell--empty"></div>);
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = formatDate(year, month, d);
-        const flow = flowMap[dateStr] || null;
-        const isLogged = loggedDates.has(dateStr); // marks days with logged data
-        const isToday = dateStr === todayS;
-        const isSelected = dateStr === selectedDate;
-
-        let dotClass = 'cal-dot cal-dot--default';
-        if (flow === 'heavy') dotClass = 'cal-dot cal-dot--heavy';
-        else if (flow === 'medium') dotClass = 'cal-dot cal-dot--medium';
-        else if (flow === 'light') dotClass = 'cal-dot cal-dot--light';
-        else if (flow === 'spotting') dotClass = 'cal-dot cal-dot--spotting';
-
-        const hasFlow = flow && flow !== 'spotting';
-
-        cells.push(
-            <div
-                key={`day-${d}`}
-                className={`cal-cell${isToday ? ' cal-cell--today' : ''}${isSelected ? ' cal-cell--selected' : ''}${hasFlow ? ' cal-cell--has-period' : ''}${flow === 'spotting' ? ' cal-cell--has-spotting' : ''}${isLogged && !hasFlow && flow !== 'spotting' ? ' cal-cell--logged' : ''}`}
-                onClick={() => onSelectDate(dateStr)}
-            >
-                <span className="cal-number">{d}</span>
-                <span className={dotClass}></span>
-            </div>
-        );
-    }
+    const rows = useMemo(() => 
+        buildWeekRows(year, month, today, flowMapValue, loggedDatesSet),
+    [year, month, today, flowMapValue, loggedDatesSet]);
 
     return (
-        <div className="cal-month-block">
-            <h3 className="cal-month-title">{MONTH_NAMES[month]} {year}</h3>
-            <div className="cal-grid">
-                {cells}
-            </div>
+        <div className="cal-grid">
+            {rows.map((row, rIdx) => (
+                <React.Fragment key={rIdx}>
+                    {row.map((cell, cIdx) => {
+                        if (!cell) return <div key={`empty-${rIdx}-${cIdx}`} className="cal-cell cal-cell--empty" />;
+                        
+                        const isSelected = cell.dateStr === selectedDate;
+                        const dayData = daysDataValue[cell.dateStr];
+                        
+                        // Aureola galbenă pe inel strict DOAR dacă a notat simptome fizice extra!
+                        const hasSymptoms = dayData && Array.isArray(dayData.symptoms) && dayData.symptoms.length > 0;
+                        const flowLevel = cell.flow; // 'heavy', 'medium', 'light' or null
+                        
+
+                        return (
+                            <div 
+                                key={cell.dateStr} 
+                                className={`cal-cell 
+                                    ${cell.isToday ? 'cal-cell--today' : ''} 
+                                    ${isSelected ? 'cal-cell--selected' : ''} 
+                                    ${flowLevel ? `cal-cell--flow-${flowLevel}` : ''}
+                                    ${hasSymptoms ? 'cal-cell--has-symptoms' : ''}
+                                `}
+                                onClick={() => onSelectDate(cell.dateStr)}
+                            >
+                                <div className="cal-number-wrapper">
+                                    <span className="cal-number">{cell.day}</span>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </React.Fragment>
+            ))}
         </div>
     );
-});
-
-const INITIAL_MONTHS = 4;
-const LOAD_BATCH = 3;
-const LOAD_DELAY = 2500;
+};
 
 const Calendar: React.FC = () => {
     const { uid } = useAuth();
     const history = useHistory();
-    const today = useMemo(() => new Date(), []);
+    const [months, setMonths] = useState<any[]>([]);
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
-    const [futureCount, setFutureCount] = useState(INITIAL_MONTHS);
-    const [pastCount, setPastCount] = useState(0);
-    const [loadingPast, setLoadingPast] = useState(false);
-    const [infiniteEnabled, setInfiniteEnabled] = useState(false);
-    const contentRef = useRef<HTMLIonContentElement>(null);
-    const isLoadingPast = useRef(false);
-    const pageReady = useRef(false);
-    const [flowMap, setFlowMap] = useState<Record<string, string | null>>({});
-    const [loggedDates, setLoggedDates] = useState<Set<string>>(new Set());
-    const [daysData, setDaysData] = useState<Record<string, DayData>>({});
-
-    // Log sheet state
     const [showSheet, setShowSheet] = useState(false);
     const [sheetDate, setSheetDate] = useState('');
     const [sheetFlow, setSheetFlow] = useState<string | null>(null);
+    const [sheetSymptoms, setSheetSymptoms] = useState<string[]>([]);
     const [sheetSaving, setSheetSaving] = useState(false);
+    const [scrollLoading, setScrollLoading] = useState(false);
 
-    // Load cycle data from backend
-    const loadCycleData = useCallback(async () => {
-        if (!uid) return;
-        try {
-            const fm: Record<string, string | null> = {};
-            const allDays: Record<string, DayData> = {};
+    const contentRef = useRef<HTMLIonContentElement>(null);
+    const currentMonthSectionRef = useRef<HTMLDivElement>(null);
 
-            // ── 1. Load ALL past (closed) cycles from history ──
-            try {
-                const historyData = await api.getCycleHistory(uid);
-                for (const cycle of historyData.cycles || []) {
-                    const days = cycle.days || {};
-                    for (const [date, dayInfo] of Object.entries(days)) {
-                        allDays[date] = dayInfo as DayData;
-                        fm[date] = (dayInfo as DayData).flow || null;
-                    }
-                    // Also mark period days that might not have day entries
-                    for (const date of cycle.periodDays || []) {
-                        if (!fm[date]) fm[date] = 'medium';
-                        if (!allDays[date]) allDays[date] = { flow: 'medium' };
-                    }
-                }
-            } catch (histErr) {
-                console.error('Failed to load cycle history:', histErr);
-            }
+    const fetchAll = useCycleStore(s => s.fetchAll);
+    const logDay = useCycleStore(s => s.logDay);
+    const daysData = useCycleStore(s => s.daysData);
+    const flowMap = useCycleStore(s => s.flowMap);
 
-            // ── 2. Load current (open) cycle — overrides history if overlap ──
-            const data = await api.getCurrentCycle(uid);
-            if (data.hasCycle) {
-                const days = data.days || {};
-                for (const [date, dayInfo] of Object.entries(days)) {
-                    allDays[date] = dayInfo as DayData;
-                    fm[date] = (dayInfo as DayData).flow || null;
-                }
-                // Also mark period days that might not have day entries
-                for (const date of data.periodDays || []) {
-                    if (!fm[date]) fm[date] = 'medium';
-                    if (!allDays[date]) allDays[date] = { flow: 'medium' };
-                }
-            } else {
-                // Fallback: legacy local data
-                const { value } = await Preferences.get({ key: 'periodDates' });
-                if (value) {
-                    const oldDates: string[] = JSON.parse(value);
-                    for (const d of oldDates) {
-                        fm[d] = 'medium';
-                        allDays[d] = { flow: 'medium' };
-                    }
-                }
-            }
-
-            setDaysData(allDays);
-            setLoggedDates(new Set(Object.keys(allDays)));
-            setFlowMap(fm);
-        } catch (err) {
-            console.error('Failed to load cycle data:', err);
-        }
-    }, [uid]);
-
-    useEffect(() => { loadCycleData(); }, [loadCycleData]);
+    useEffect(() => {
+        if (uid) fetchAll(uid);
+    }, [uid, fetchAll]);
 
     useIonViewWillEnter(() => {
-        pageReady.current = false;
-        setFutureCount(INITIAL_MONTHS);
-        setPastCount(0);
+        if (uid) fetchAll(uid);
         setSelectedDate(null);
-        setLoadingPast(false);
-        setInfiniteEnabled(false);
-        isLoadingPast.current = false;
-        contentRef.current?.scrollToTop(0);
-        loadCycleData();
-        setTimeout(() => { pageReady.current = true; }, 800);
-    });
 
-    const openSheet = useCallback((date: string) => {
-        const existing = daysData[date];
-        setSheetDate(date);
-        setSheetFlow(existing?.flow || null);
-        setShowSheet(true);
-    }, [daysData]);
+        const todayStr = todayLocalISO();
+        const { year, month } = parseISO(todayStr);
+
+        // Luna trecută
+        const prevMonth = month === 0 ? 11 : month - 1;
+        const prevYear  = month === 0 ? year - 1 : year;
+
+        // Luna viitoare
+        const nextMonth = month === 11 ? 0 : month + 1;
+        const nextYear  = month === 11 ? year + 1 : year;
+
+        setMonths([
+            { year: prevYear, month: prevMonth },
+            { year, month, isCurrent: true },
+            { year: nextYear, month: nextMonth }
+        ]);
+
+        setTimeout(() => {
+            if (currentMonthSectionRef.current) {
+                currentMonthSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+        }, 150);
+    });
 
     const handleDateTap = useCallback((date: string) => {
         setSelectedDate(date);
-        if (date <= todayStr()) {
-            openSheet(date);
-        }
-    }, [openSheet]);
+        setSheetDate(date);
+        setSheetFlow(flowMap[date] || null);
+        setSheetSymptoms(daysData[date]?.symptoms || []);
+        setShowSheet(true);
+    }, [flowMap, daysData]);
 
+    const toggleSheetSymptom = (sym: string) => {
+        setSheetSymptoms(prev => 
+            prev.includes(sym) ? prev.filter(s => s !== sym) : [...prev, sym]
+        );
+    };
 
-    const handleSaveLog = useCallback(async () => {
+    const handleSaveLogFull = async () => {
         if (!uid || !sheetDate) return;
         setSheetSaving(true);
         try {
-            await api.logDay(uid, sheetDate, {
+            await logDay(uid, sheetDate, { 
                 flow: sheetFlow,
+                symptoms: sheetSymptoms
             });
-
-            // Update local state immediately
-            const newDayData: DayData = {
-                flow: sheetFlow,
-            };
-            setDaysData(prev => ({ ...prev, [sheetDate]: newDayData }));
-            setLoggedDates(prev => new Set(prev).add(sheetDate));
-            setFlowMap(prev => ({ ...prev, [sheetDate]: sheetFlow }));
-
+            // Forțăm interfața să aducă realitatea ștergerii din Python pentru a tăia aureola logic!
+            await fetchAll(uid, true); 
             setShowSheet(false);
         } catch (err) {
-            console.error('Failed to save log:', err);
+            console.error('Save log error:', err);
         } finally {
             setSheetSaving(false);
         }
-    }, [uid, sheetDate, sheetFlow]);
+    };
 
-    const months = useMemo(() => {
-        const result: { year: number; month: number }[] = [];
-        for (let offset = -pastCount; offset < 0; offset++) {
-            const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
-            result.push({ year: d.getFullYear(), month: d.getMonth() });
+    const loadMorePast = async (ev: any) => {
+        if (scrollLoading) {
+            ev.target.complete();
+            return;
         }
-        for (let offset = 0; offset < futureCount; offset++) {
-            const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
-            result.push({ year: d.getFullYear(), month: d.getMonth() });
-        }
-        return result;
-    }, [today, futureCount, pastCount]);
+        
+        const target = ev.target;
+        const scrollEl = await contentRef.current?.getScrollElement();
+        const oldHeight = scrollEl?.scrollHeight || 0;
+        
+        setScrollLoading(true);
 
-    const handleScroll = useCallback(async () => {
-        if (!pageReady.current) return;
-        const content = contentRef.current;
-        if (!content) return;
-        const scrollEl = await content.getScrollElement();
+        setMonths(prev => {
+            const first = prev[0];
+            let nm = first.month;
+            let ny = first.year;
 
-        if (!infiniteEnabled && scrollEl.scrollTop > 300) {
-            setInfiniteEnabled(true);
-        }
+            const prepends = [];
+            // Încarcă 6 luni pentru stabilitate (mai mult spațiu de scroll în spate)
+            for (let i = 0; i < 6; i++) {
+                nm--;
+                if (nm < 0) { nm = 11; ny--; }
+                prepends.unshift({ year: ny, month: nm });
+            }
+            
+            return [...prepends, ...prev];
+        });
 
-        if (isLoadingPast.current) return;
-        if (scrollEl.scrollTop < 60) {
-            isLoadingPast.current = true;
-            setLoadingPast(true);
-            const prevScrollHeight = scrollEl.scrollHeight;
-            setTimeout(async () => {
-                setPastCount(prev => prev + LOAD_BATCH);
-                setTimeout(async () => {
-                    const newScrollHeight = scrollEl.scrollHeight;
-                    const diff = newScrollHeight - prevScrollHeight;
-                    scrollEl.scrollTop = scrollEl.scrollTop + diff;
-                    setLoadingPast(false);
-                    isLoadingPast.current = false;
-                }, 80);
-            }, LOAD_DELAY);
-        }
-    }, [infiniteEnabled]);
-
-    const loadMore = useCallback((ev: CustomEvent) => {
+        // Lasam React sa o picteze si impingem scrollbar-ul pentru a intrerupe bucla infinita de tragere
+        // 50ms (sau chiar mai putin) este de ajuns pentru a preveni "fuga" scroll-ului
         setTimeout(() => {
-            setFutureCount(prev => prev + LOAD_BATCH);
-            (ev.target as HTMLIonInfiniteScrollElement).complete();
-        }, LOAD_DELAY);
-    }, []);
+            if (scrollEl) {
+                const newHeight = scrollEl.scrollHeight;
+                const diff = newHeight - oldHeight;
+                scrollEl.scrollTop += diff;
+            }
+            target.complete();
+            setScrollLoading(false);
+        }, 100);
+    };
 
-    // Format selected date for display
-    const formatDisplayDate = (dateStr: string) => {
-        const [y, m, d] = dateStr.split('-').map(Number);
-        const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
-            'July', 'August', 'September', 'October', 'November', 'December'];
-        return `${d} ${monthNames[m - 1]} ${y}`;
+    const loadMoreFuture = (ev: any) => {
+        const target = ev.target;
+        setMonths(prev => {
+            const last = prev[prev.length - 1];
+            let nm = last.month;
+            let ny = last.year;
+            const appends = [];
+            // Incarcam inainte tot 3 cate 3 pentru randare curata
+            for (let i = 0; i < 3; i++) {
+                nm++;
+                if (nm > 11) { nm = 0; ny++; }
+                appends.push({ year: ny, month: nm });
+            }
+            return [...prev, ...appends];
+        });
+        setTimeout(() => target.complete(), 200);
     };
 
     return (
         <IonPage>
-            <IonContent
-                className="cal-background"
-                ref={contentRef}
-                scrollEvents={true}
-                onIonScroll={handleScroll}
-            >
-                <div className="cal-header">
-                    <h1 className="cal-title">Calendar</h1>
-                    <button className="cal-today-btn" onClick={() => {
-                        const t = todayStr();
-                        setSelectedDate(t);
-                        openSheet(t);
-                    }}>Today</button>
-                </div>
-
-                <div className="cal-weekdays-bar">
-                    {WEEKDAYS.map(d => (
-                        <div key={d} className="cal-weekday">{d}</div>
-                    ))}
-                </div>
-
-                {loadingPast && (
-                    <div className="cal-loading-top">
-                        <div className="cal-spinner-ring"></div>
-                        <p>Loading...</p>
-                    </div>
-                )}
-
-                <div className="cal-scroll">
-                    {months.map(({ year, month }) => (
-                        <MonthGrid
-                            key={`${year}-${month}`}
-                            year={year}
-                            month={month}
-                            today={today}
-                            selectedDate={selectedDate}
-                            flowMap={flowMap}
-                            loggedDates={loggedDates}
-                            onSelectDate={handleDateTap}
-                        />
-                    ))}
-                </div>
-
-                <IonInfiniteScroll threshold="200px" onIonInfinite={loadMore} disabled={!infiniteEnabled}>
-                    <IonInfiniteScrollContent loadingSpinner={undefined}>
-                        <div className="cal-infinite-spinner">
-                            <div className="cal-spinner-ring"></div>
-                            <p>Loading...</p>
+            <IonHeader className="ion-no-border">
+                <header className="endo-header calendar-special-header">
+                    <div className="header-top-row">
+                        <button className="cal-fab-btn" onClick={() => history.goBack()}>
+                            <IonIcon icon={arrowBack} />
+                        </button>
+                        <div className="title-stack">
+                            <h1>Calendar</h1>
                         </div>
-                    </IonInfiniteScrollContent>
-                </IonInfiniteScroll>
+                        <button className="cal-today-btn" onClick={() => {
+                            const todayStr = todayLocalISO();
+                            handleDateTap(todayStr);
+                        }}>Today</button>
+                    </div>
+                </header>
 
+                <div className="cal-weekdays-bar glass-bar">
+                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                        <span key={i} className="cal-weekday">{d}</span>
+                    ))}
+                </div>
+            </IonHeader>
+
+            <IonContent className="endo-page-content" scrollY={true} ref={contentRef}>
+
+                <div className="cal-scroll-area">
+                    <IonInfiniteScroll 
+                        position="top" 
+                        threshold="150px" 
+                        onIonInfinite={loadMorePast}
+                    >
+                        <IonInfiniteScrollContent loadingSpinner="bubbles" loadingText="Loading past months..." />
+                    </IonInfiniteScroll>
+                    
+                    {months.map((m) => (
+                        <div 
+                            key={`${m.year}-${m.month}`} 
+                            className="endo-card month-block-card"
+                            ref={m.isCurrent ? currentMonthSectionRef : null}
+                        >
+                            <h3 className="cal-month-title">{getMonthYearLabel(m.year, m.month)}</h3>
+                            <MonthGrid 
+                                year={m.year} 
+                                month={m.month} 
+                                selectedDate={selectedDate} 
+                                onSelectDate={handleDateTap}
+                            />
+                        </div>
+                    ))}
+
+                    <IonInfiniteScroll position="bottom" threshold="100px" onIonInfinite={loadMoreFuture}>
+                        <IonInfiniteScrollContent loadingSpinner="bubbles" loadingText="Loading future..." />
+                    </IonInfiniteScroll>
+                </div>
+
+                {/* ── Log Sheet MOVED TO ROOT FOR Z-INDEX FIX ── */}
             </IonContent>
 
             {showSheet && (
                 <div className="log-overlay" onClick={() => setShowSheet(false)}>
-                    <div className="log-sheet" onClick={e => e.stopPropagation()}>
-                        {/* Drag handle */}
-                        <div className="log-sheet-handle"></div>
-
-                        {/* Header */}
+                    <div className="log-sheet" onClick={(e) => e.stopPropagation()}>
+                        <div className="log-sheet-handle" />
                         <div className="log-sheet-header">
-                            <h2 className="log-sheet-title">{formatDisplayDate(sheetDate)}</h2>
-                            <IonIcon
-                                icon={closeCircleOutline}
-                                className="log-sheet-close"
-                                onClick={() => setShowSheet(false)}
-                            />
+                            <h2 className="log-sheet-title">{sheetDate}</h2>
+                            <div className="log-sheet-close" onClick={() => setShowSheet(false)}>×</div>
                         </div>
 
                         <div className="log-sheet-body">
-                            {/* ── Flow ── */}
+                            {/* Fluxul Menstrual */}
                             <div className="log-section">
-                                <p className="log-section-label">Flow</p>
+                                <p className="log-section-label">Blood Flow</p>
                                 <div className="log-flow-row">
-                                    {FLOW_OPTIONS.map(opt => (
-                                        <button
-                                            key={opt.value}
-                                            className={`log-flow-btn ${sheetFlow === opt.value ? 'log-flow-btn--active' : ''}`}
-                                            style={sheetFlow === opt.value ? { borderColor: opt.color, background: opt.color, color: '#fff' } : {}}
-                                            onClick={() => setSheetFlow(sheetFlow === opt.value ? null : opt.value)}
-                                        >
-                                            {opt.label}
-                                        </button>
-                                    ))}
+                                    {['none', 'light', 'medium', 'heavy'].map(f => {
+                                        const isActive = (f === 'none' && sheetFlow === null) || sheetFlow === f;
+                                        return (
+                                            <div 
+                                                key={f} 
+                                                className={`log-flow-btn ${isActive ? 'log-flow-btn--active' : ''}`}
+                                                onClick={() => setSheetFlow(f === 'none' ? null : f)}
+                                            >
+                                                <span className="capitalize">{f}</span>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
 
-                            {/* ── Logged symptoms ── */}
+                            {/* Simptome Rapide (Toggleable Chips!) */}
                             <div className="log-section">
-                                <p className="log-section-label">Symptoms</p>
-                                {(() => {
-                                    const syms = daysData[sheetDate]?.symptoms || [];
-                                    return syms.length > 0 ? (
-                                        <div className="log-symptom-chips">
-                                            {syms.map(s => (
-                                                <span key={s} className="log-symptom-chip">{s}</span>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <p className="log-no-symptoms">No symptoms logged</p>
-                                    );
-                                })()}
-                                <button
+                                <p className="log-section-label">Quick Symptoms</p>
+                                <div className="log-symptom-chips">
+                                    {QUICK_SYMPTOMS.map(s => (
+                                        <span 
+                                            key={s} 
+                                            className={`log-symptom-chip ${sheetSymptoms.includes(s) ? 'log-symptom-chip--active' : ''}`}
+                                            onClick={() => toggleSheetSymptom(s)}
+                                        >
+                                            {s}
+                                        </span>
+                                    ))}
+                                </div>
+                                <button 
                                     className="log-symptoms-btn"
                                     onClick={() => {
                                         setShowSheet(false);
-                                        setTimeout(() => {
-                                            history.push(`/log-symptoms?date=${sheetDate}`);
-                                        }, 150);
+                                        setTimeout(() => history.push(`/log-symptoms?date=${sheetDate}`), 100);
                                     }}
                                 >
-                                    {(daysData[sheetDate]?.symptoms || []).length > 0 ? 'Edit Symptoms' : 'Log Symptoms'}
+                                    More Details...
                                 </button>
                             </div>
 
-                            {/* ── Save ── */}
-                            <button
-                                className="log-save-btn"
-                                onClick={handleSaveLog}
+                            <button 
+                                className="log-save-btn endo-btn-primary" 
+                                onClick={handleSaveLogFull}
                                 disabled={sheetSaving}
                             >
-                                {sheetSaving ? 'Saving...' : 'Save'}
+                                {sheetSaving ? 'Saving...' : 'Save Log'}
                             </button>
                         </div>
                     </div>

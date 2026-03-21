@@ -3,6 +3,7 @@ import { IonPage, IonContent, IonIcon } from '@ionic/react';
 import { logOutOutline, createOutline, checkmarkCircleOutline } from 'ionicons/icons';
 import { useHistory } from 'react-router-dom';
 import { useAuth } from '../useAuth';
+import { firebaseAuth, signOut } from '../firebase';
 import api from '../firebaseConfig';
 import './Profile.css';
 
@@ -10,8 +11,6 @@ interface ProfileData {
     age: string;
     height: string;
     weight: string;
-    cycleLength: string;
-    endoScore: string;
     notifications: boolean;
 }
 
@@ -19,17 +18,13 @@ const EMPTY_PROFILE: ProfileData = {
     age: '',
     height: '',
     weight: '',
-    cycleLength: '',
-    endoScore: '',
     notifications: false,
 };
 
 const FIELD_CONFIG = [
     { key: 'age', label: 'Age', placeholder: 'e.g. 25', suffix: ' years', editable: true },
-    { key: 'height', label: 'Height', placeholder: 'e.g. 165 cm', suffix: '', editable: true },
-    { key: 'weight', label: 'Body weight', placeholder: 'e.g. 58 kg', suffix: '', editable: true },
-    { key: 'cycleLength', label: 'Average cycle length', placeholder: '', suffix: ' days', editable: false },
-    { key: 'endoScore', label: 'Endometriosis score', placeholder: '', suffix: '', editable: false },
+    { key: 'height', label: 'Height', placeholder: 'e.g. 165', suffix: ' cm', editable: true },
+    { key: 'weight', label: 'Body weight', placeholder: 'e.g. 60', suffix: ' kg', editable: true },
 ];
 
 const Profile: React.FC = () => {
@@ -40,40 +35,18 @@ const Profile: React.FC = () => {
     const [saving, setSaving] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
 
-    // Load profile + cycle stats from backend on mount
+    // Load profile from backend on mount
     useEffect(() => {
         if (!uid) return;
         const loadData = async () => {
             try {
-                // Load user profile
                 const data = await api.getUserProfile(uid);
                 const p = data.profile || {};
-
-                // Load cycle history for avg stats
-                let avgCycle = '';
-                try {
-                    const historyData = await api.getCycleHistory(uid);
-                    if (historyData.avgCycleLength) {
-                        avgCycle = String(historyData.avgCycleLength);
-                    }
-                } catch { /* no cycle data yet */ }
-
-                // Fallback: if no closed cycles, use current cycle day count
-                if (!avgCycle) {
-                    try {
-                        const current = await api.getCurrentCycle(uid);
-                        if (current.hasCycle && current.currentCycleDay) {
-                            avgCycle = String(current.currentCycleDay);
-                        }
-                    } catch { /* no current cycle */ }
-                }
 
                 setProfile({
                     age: p.age || '',
                     height: p.height || '',
                     weight: p.weight || '',
-                    cycleLength: avgCycle,
-                    endoScore: p.endoScore || '',
                     notifications: p.notifications ?? false,
                 });
             } catch (err) {
@@ -84,6 +57,7 @@ const Profile: React.FC = () => {
     }, [uid]);
 
     const handleLogout = async () => {
+        await signOut(firebaseAuth);
         await logout();
         history.replace('/login');
     };
