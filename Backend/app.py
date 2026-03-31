@@ -17,7 +17,8 @@ CORS(app)
 
 PORT = int(os.getenv("PORT", 5000))
 
-cred = credentials.Certificate("serviceAccountKey.json")
+firebase_key_path = '/etc/secrets/serviceAccountKey.json' if os.path.exists('/etc/secrets/serviceAccountKey.json') else 'serviceAccountKey.json'
+cred = credentials.Certificate(firebase_key_path)
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
