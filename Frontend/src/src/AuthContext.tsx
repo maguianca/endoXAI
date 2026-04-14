@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import { firebaseAuth, onAuthStateChanged, signOut, type User } from './firebase';
+import { api } from './firebaseConfig';
 
 interface AuthContextType {
     isLoggedIn: boolean;
@@ -38,15 +39,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setEmail(user.email);
                 setFirebaseUser(user);
 
-                // NEW: Fetch real profile name from our backend/Firestore
+                // Immediately set cached name to prevent UI flicker
+                const cachedName = localStorage.getItem(`userName_${user.uid}`);
+                if (cachedName) {
+                    setName(cachedName);
+                }
+
+                // Fetch real profile name from our backend/Firestore
                 try {
-                    const token = await user.getIdToken();
-                    const res = await fetch(`http://${window.location.hostname}:5000/api/user/${user.uid}`, {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    if (res.ok) {
-                        const profile = await res.json();
-                        if (profile.name) setName(profile.name);
+                    const profile = await api.getUserProfile(user.uid);
+                    if (profile.name) {
+                        setName(profile.name);
+                        localStorage.setItem(`userName_${user.uid}`, profile.name);
                     }
                 } catch (err) {
                     console.error('Failed to auto-fetch profile name:', err);
@@ -66,10 +70,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUid(newUid);
         setName(newName);
         setEmail(newEmail);
+        localStorage.setItem(`userName_${newUid}`, newName);
     };
 
     const logout = async () => {
         await signOut(firebaseAuth);
+        if (uid) {
+            localStorage.removeItem(`userName_${uid}`);
+        }
         setUid(null);
         setName(null);
         setEmail(null);
