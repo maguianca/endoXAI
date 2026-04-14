@@ -15,9 +15,10 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
-PORT = int(os.getenv("FLASK_PORT", 5000))
+PORT = int(os.getenv("PORT", 5000))
 
-cred = credentials.Certificate("serviceAccountKey.json")
+firebase_key_path = '/etc/secrets/serviceAccountKey.json' if os.path.exists('/etc/secrets/serviceAccountKey.json') else 'serviceAccountKey.json'
+cred = credentials.Certificate(firebase_key_path)
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
@@ -882,4 +883,4 @@ def debug_shap():
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=PORT)
+    app.run(debug=False, host='0.0.0.0', port=PORT)
