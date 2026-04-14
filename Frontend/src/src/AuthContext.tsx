@@ -37,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setUid(user.uid);
                 setEmail(user.email);
                 setFirebaseUser(user);
-                
+
                 // NEW: Fetch real profile name from our backend/Firestore
                 try {
                     const token = await user.getIdToken();
