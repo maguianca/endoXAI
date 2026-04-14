@@ -5,7 +5,7 @@ import {
     useIonViewWillEnter 
 } from '@ionic/react';
 import { 
-    arrowBack
+    arrowBack, timeOutline
 } from 'ionicons/icons';
 import { useHistory } from 'react-router-dom';
 import { useAuth } from '../useAuth';
@@ -98,6 +98,16 @@ const Calendar: React.FC = () => {
     const logDay = useCycleStore(s => s.logDay);
     const daysData = useCycleStore(s => s.daysData);
     const flowMap = useCycleStore(s => s.flowMap);
+    const currentCycle = useCycleStore(s => s.currentCycle);
+
+    const currentCycleDay = currentCycle?.currentCycleDay || 0;
+    const effectiveAvg = currentCycle?.avgCycleLength || 28;
+    const daysUntilNext = Math.max(effectiveAvg - currentCycleDay, 0);
+
+    const nextDateObj = new Date();
+    nextDateObj.setDate(nextDateObj.getDate() + daysUntilNext);
+    // Format required: "April 19"
+    const formattedNextDate = nextDateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
     useEffect(() => {
         if (uid) fetchAll(uid);
@@ -244,6 +254,16 @@ const Calendar: React.FC = () => {
                     {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
                         <span key={i} className="cal-weekday">{d}</span>
                     ))}
+                </div>
+
+                <div className="calendar-prediction-card">
+                    <div className="cal-prediction-icon">
+                        <IonIcon icon={timeOutline} />
+                    </div>
+                    <div className="cal-prediction-content">
+                        <span className="cal-prediction-label">Next predicted period</span>
+                        <strong className="cal-prediction-value">{formattedNextDate} &middot; in {daysUntilNext} days</strong>
+                    </div>
                 </div>
             </IonHeader>
 

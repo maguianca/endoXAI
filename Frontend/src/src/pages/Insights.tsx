@@ -144,10 +144,70 @@ const Insights: React.FC = () => {
                 theme: 'striped'
             });
 
-            // --- SHAP EXPLANATION ---
-            const finalY = (doc as any).lastAutoTable.finalY || 150;
+            // --- DETAILED SYMPTOM LOGS ---
+            const finalY1 = (doc as any).lastAutoTable.finalY || 150;
             doc.setFont('helvetica', 'bold');
-            doc.text('Clinical Explainability (AI Markers)', 14, finalY + 15);
+            doc.text('Detailed Daily Logs (Last 3 Cycles)', 14, finalY1 + 15);
+
+            const detailedLogs: any[] = [];
+            last3.forEach((c: any) => {
+                if (c.days) {
+                    const startMs = new Date(c.startDate).getTime();
+                    Object.entries(c.days).forEach(([dateStr, d]: [string, any]) => {
+                        const hasSymptoms = d.symptoms && d.symptoms.length > 0;
+                        const hasFlow = !!d.flow;
+                        if (hasSymptoms || hasFlow) {
+                            const currentMs = new Date(dateStr).getTime();
+                            const cd = Math.floor((currentMs - startMs) / (1000 * 60 * 60 * 24)) + 1;
+                            
+                            const symps = (d.symptoms || []).join(', ');
+                            const flowType = d.flow ? d.flow.charAt(0).toUpperCase() + d.flow.slice(1) : '—';
+                            
+                            detailedLogs.push({
+                                date: dateStr,
+                                cd: `CD ${cd}`,
+                                flow: flowType,
+                                symps: symps || '—',
+                                rawDateMs: currentMs
+                            });
+                        }
+                    });
+                }
+            });
+
+            detailedLogs.sort((a, b) => b.rawDateMs - a.rawDateMs);
+
+            const detailedTableBody = detailedLogs.map(item => [
+                item.date,
+                item.cd,
+                item.flow,
+                item.symps
+            ]);
+
+            let nextY = finalY1 + 20;
+
+            if (detailedTableBody.length > 0) {
+                autoTable(doc, {
+                    startY: nextY,
+                    head: [['Date', 'Cycle Day', 'Blood Flow', 'Symptoms']],
+                    body: detailedTableBody,
+                    headStyles: { fillColor: [164, 33, 91] },
+                    theme: 'striped',
+                    styles: { cellPadding: 2, fontSize: 9 },
+                    columnStyles: { 3: { cellWidth: 90 } }
+                });
+                nextY = (doc as any).lastAutoTable.finalY;
+            } else {
+                doc.setFont('helvetica', 'italic');
+                doc.setFontSize(10);
+                doc.text('No symptoms or flow logged.', 14, nextY);
+                nextY += 10;
+            }
+
+            // --- SHAP EXPLANATION ---
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(12);
+            doc.text('Clinical Explainability (AI Markers)', 14, nextY + 15);
 
             const shapMarkers = (currentCycle.shapMarkers || []).slice(0, 8);
             if (shapMarkers.length > 0) {
@@ -158,7 +218,7 @@ const Insights: React.FC = () => {
                 ]);
 
                 autoTable(doc, {
-                    startY: finalY + 20,
+                    startY: nextY + 20,
                     head: [['Feature/Symptom', 'SHAP Value', 'Influence']],
                     body: shapTable,
                     headStyles: { fillColor: [80, 80, 80] },
@@ -166,7 +226,7 @@ const Insights: React.FC = () => {
                 });
             } else {
                 doc.setFont('helvetica', 'italic');
-                doc.text('No explainability markers available for current cycle.', 14, finalY + 25);
+                doc.text('No explainability markers available for current cycle.', 14, nextY + 25);
             }
 
             doc.save(`EndoXAI_Report_${pName}_${new Date().toISOString().split('T')[0]}.pdf`);

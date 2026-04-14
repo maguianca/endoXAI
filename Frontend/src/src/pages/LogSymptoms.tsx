@@ -24,6 +24,10 @@ const CATEGORIES: SymptomCategory[] = [
             'Menstrual pain (Dysmenorrhea)',
             'Painful cramps during period',
             'Heavy / Extreme menstrual bleeding',
+            'Heavy Flow',
+            'Light Flow',
+            'Medium Flow',
+            'Spotting',
             'Menstrual clots',
             'Long menstruation',
             'Irregular / Missed periods',
@@ -102,6 +106,7 @@ const LogSymptoms: React.FC = () => {
     const { uid } = useAuth();
     const fetchAll = useCycleStore(s => s.fetchAll);
     const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [flow, setFlow] = useState<string | null>(null);
     const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['pain_menstrual']));
     const [search, setSearch] = useState('');
     const [saving, setSaving] = useState(false);
@@ -130,6 +135,9 @@ const LogSymptoms: React.FC = () => {
                 const dayData = data.days[dateStr];
                 if (dayData.symptoms && Array.isArray(dayData.symptoms)) {
                     setSelected(new Set(dayData.symptoms));
+                }
+                if (dayData.flow) {
+                    setFlow(dayData.flow);
                 }
             }
         } catch (err) {
@@ -162,7 +170,7 @@ const LogSymptoms: React.FC = () => {
         setSaving(true);
         try {
             const symptoms = Array.from(selected);
-            await api.logSymptoms(uid, dateStr, symptoms);
+            await api.logDay(uid, dateStr, { flow, symptoms });
             // Forțează împrospătarea agendei aplicației tatic al calendarului înainte să închidă ecranul!
             await fetchAll(uid, true);
             history.goBack();
@@ -219,8 +227,35 @@ const LogSymptoms: React.FC = () => {
                     </div>
                 )}
 
+                {/* ── Blood Flow ── */}
+                <div className="log-flow-section" style={{ margin: '20px 20px 0' }}>
+                    <p className="log-section-label" style={{ fontSize: '0.85rem', fontWeight: 800, color: '#A4215B', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '1px' }}>Blood Flow</p>
+                    <div className="log-flow-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                        {['none', 'light', 'medium', 'heavy'].map(f => {
+                            const isActive = (f === 'none' && flow === null) || flow === f;
+                            return (
+                                <div 
+                                    key={f} 
+                                    onClick={() => setFlow(f === 'none' ? null : f)}
+                                    style={{
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        padding: '12px 6px', background: isActive ? '#A4215B' : '#fff',
+                                        border: `2px solid ${isActive ? '#A4215B' : '#edeff2'}`,
+                                        borderRadius: '16px', fontSize: '0.8rem', fontWeight: 700,
+                                        color: isActive ? 'white' : '#4A3B42', cursor: 'pointer',
+                                        transition: 'all 0.2s',
+                                        boxShadow: isActive ? '0 4px 12px rgba(164, 33, 91, 0.2)' : 'none'
+                                    }}
+                                >
+                                    <span style={{ textTransform: 'capitalize' }}>{f}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
                 {/* ── Single white card with all categories ── */}
-                <div className="log-single-card">
+                <div className="log-single-card" style={{ marginTop: '20px' }}>
                     {filteredCategories.map((cat, catIndex) => {
                         const isExpanded = expandedCats.has(cat.id) || search.trim().length > 0;
                         const catSelectedCount = cat.symptoms.filter(s => selected.has(s)).length;
