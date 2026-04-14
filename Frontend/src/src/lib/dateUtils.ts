@@ -73,3 +73,15 @@ export function parseISO(iso: string) {
         day: parseInt(parts[2], 10)
     };
 }
+/**
+ * Returns a human-readable full date string: "WEEKDAY, MONTH DAY, YEAR"
+ * Example: "SATURDAY, MARCH 21, 2026"
+ */
+export function formatFullDate(iso: string): string {
+    if (!iso) return "";
+    const [year, month, day] = iso.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    const weekday = date.toLocaleDateString("en-US", { weekday: 'long' }).toUpperCase();
+    const monthName = MONTH_NAMES[month - 1].toUpperCase();
+    return `${weekday}, ${monthName} ${day}, ${year}`;
+}

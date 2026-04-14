@@ -1,6 +1,7 @@
 import { firebaseAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from './firebase';
 
-const API_BASE_URL = `http://${window.location.hostname}:5000/api`;
+// Use Vite env var if provided, otherwise default to the deployed backend URL
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL as string) ?? `https://endoxai.onrender.com/api`;
 
 /**
  * Get the current Firebase ID token for API requests.
@@ -96,7 +97,7 @@ export const api = {
         return data;
     },
 
-    logDay: async (uid: string, date: string, dayData: any) => {
+    logDay: async (uid: string, date: string, dayData: Record<string, unknown>) => {
         const res = await fetch(`${API_BASE_URL}/log-day`, {
             method: 'POST',
             headers: await authHeaders(),

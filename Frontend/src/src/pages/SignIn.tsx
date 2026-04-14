@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { IonPage, IonContent } from '@ionic/react';
+import { IonPage, IonContent, IonIcon } from '@ionic/react';
 import { useHistory } from 'react-router-dom';
+import { mailOutline, lockClosedOutline, logInOutline } from 'ionicons/icons';
 import api from '../firebaseConfig';
 import { useAuth } from '../useAuth';
 import './Login.css';
@@ -24,7 +25,6 @@ const SignIn: React.FC = () => {
             history.replace('/home');
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Something went wrong';
-            // Make Firebase error messages more user-friendly
             if (message.includes('auth/user-not-found') || message.includes('auth/invalid-credential')) {
                 setError('No account found with this email or incorrect password.');
             } else if (message.includes('auth/wrong-password')) {
@@ -41,67 +41,110 @@ const SignIn: React.FC = () => {
         }
     };
 
-    return (
-        <IonPage>
-            <IonContent className="login-background" scrollY={true}>
-                <div className="login-container">
+    React.useEffect(() => {
+        document.body.classList.add('auth-theme');
+        const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeColorMeta) themeColorMeta.setAttribute('content', '#11082E');
+        
+        // ✨ Capacitor StatusBar Handling (for iPhone native)
+        try {
+            import('@capacitor/status-bar').then(({ StatusBar }) => {
+                StatusBar.setBackgroundColor({ color: '#11082E' }).catch(() => {});
+                StatusBar.setStyle({ style: import('@capacitor/status-bar').then(m => m.Style.Dark) as any }).catch(() => {});
+            });
+        } catch (e) {}
 
-                    {/*Logo*/}
-                    <div className="login-logo-section">
-                        <img src="/logo.png" alt="endoXAI" className="login-logo-img" />
+        return () => {
+            document.body.classList.remove('auth-theme');
+            if (themeColorMeta) themeColorMeta.setAttribute('content', '#FFF8F0');
+            try {
+                import('@capacitor/status-bar').then(({ StatusBar }) => {
+                    StatusBar.setBackgroundColor({ color: '#FFF8F0' }).catch(() => {});
+                    StatusBar.setStyle({ style: import('@capacitor/status-bar').then(m => m.Style.Light) as any }).catch(() => {});
+                });
+            } catch (e) {}
+        };
+    }, []);
+
+    return (
+        <IonPage className="auth-theme-page" style={{ backgroundColor: '#11082E' }}>
+            <IonContent className="auth-background" scrollY={true} fullscreen={true}>
+                <div className="auth-container">
+
+                    {/* Hero — Logo + Brand */}
+                    <div className="auth-hero">
+                        <img src="/Designer.png" alt="endoAI" className="auth-logo-img" />
                     </div>
 
-                    {/*Sign In card*/}
-                    <div className="login-card">
-                        <h1 className="login-welcome-title">Welcome Back!</h1>
-                        <p className="login-description">
-                            Sign in to continue your journey.
+                    {/* Card */}
+                    <div className="auth-card">
+                        <div className="auth-card-handle" />
+                        <h2 className="auth-title">Welcome back</h2>
+                        <p className="auth-subtitle">
+                            Continue your journey with endoAI
                         </p>
 
-                        {/*Error message */}
-                        {error && <div className="login-error">{error}</div>}
+                        {error && <div className="auth-error">{error}</div>}
 
-                        <form className="login-form" onSubmit={handleSubmit}>
-                            <div className="login-field">
-                                <label className="login-label" htmlFor="signin-email">Email</label>
-                                <input
-                                    id="signin-email"
-                                    type="email"
-                                    className="login-input"
-                                    placeholder="your@email.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    required
-                                />
+                        <form className="auth-form" onSubmit={handleSubmit}>
+                            <div className="auth-field">
+                                <label className="auth-label" htmlFor="signin-email">Email</label>
+                                <div className="auth-input-wrapper">
+                                    <IonIcon icon={mailOutline} className="auth-input-icon" />
+                                    <input
+                                        id="signin-email"
+                                        type="email"
+                                        className="auth-input"
+                                        placeholder="your@email.com"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                    />
+                                </div>
                             </div>
 
-                            <div className="login-field">
-                                <label className="login-label" htmlFor="signin-password">Password</label>
-                                <input
-                                    id="signin-password"
-                                    type="password"
-                                    className="login-input"
-                                    placeholder="••••••••"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                />
+                            <div className="auth-field">
+                                <label className="auth-label" htmlFor="signin-password">Password</label>
+                                <div className="auth-input-wrapper">
+                                    <IonIcon icon={lockClosedOutline} className="auth-input-icon" />
+                                    <input
+                                        id="signin-password"
+                                        type="password"
+                                        className="auth-input"
+                                        placeholder="••••••••"
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        required
+                                    />
+                                </div>
                             </div>
 
-                            <button type="submit" className="login-btn-primary" disabled={loading}>
-                                {loading ? 'Signing in...' : 'Sign In'}
+                            <div className="auth-forgot-row">
+                                <button type="button" className="auth-forgot-link">
+                                    Forgot password?
+                                </button>
+                            </div>
+
+                            <button type="submit" className="auth-btn-primary" disabled={loading}>
+                                {loading ? (
+                                    <div className="auth-spinner" />
+                                ) : (
+                                    <>
+                                        <IonIcon icon={logInOutline} className="auth-btn-icon" />
+                                        Sign In
+                                    </>
+                                )}
                             </button>
                         </form>
 
-                        {/* Divider */}
-                        <div className="login-divider">
+                        <div className="auth-divider">
                             <span>or</span>
                         </div>
 
-                        <p className="login-switch-text">
+                        <p className="auth-switch-text">
                             Don't have an account?{' '}
                             <button
-                                className="login-switch-link"
+                                className="auth-switch-link"
                                 onClick={() => history.push('/signup')}
                             >
                                 Sign up

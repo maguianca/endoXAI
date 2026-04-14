@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { IonPage, IonContent, IonIcon } from '@ionic/react';
-import { logOutOutline, createOutline, checkmarkCircleOutline } from 'ionicons/icons';
+import { 
+    personOutline, 
+    analyticsOutline, 
+    notificationsOutline, 
+    lockClosedOutline, 
+    logOutOutline,
+    chevronForwardOutline
+} from 'ionicons/icons';
 import { useHistory } from 'react-router-dom';
 import { useAuth } from '../useAuth';
 import { firebaseAuth, signOut } from '../firebase';
@@ -14,43 +21,36 @@ interface ProfileData {
     notifications: boolean;
 }
 
-const EMPTY_PROFILE: ProfileData = {
-    age: '',
-    height: '',
-    weight: '',
-    notifications: false,
-};
-
-const FIELD_CONFIG = [
-    { key: 'age', label: 'Age', placeholder: 'e.g. 25', suffix: ' years', editable: true },
-    { key: 'height', label: 'Height', placeholder: 'e.g. 165', suffix: ' cm', editable: true },
-    { key: 'weight', label: 'Body weight', placeholder: 'e.g. 60', suffix: ' kg', editable: true },
-];
-
 const Profile: React.FC = () => {
     const history = useHistory();
     const { uid, name, email, logout } = useAuth();
+    const [profile, setProfile] = useState<ProfileData>({
+        age: '—',
+        height: '—',
+        weight: '—',
+        notifications: false,
+    });
+    const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(false);
-    const [profile, setProfile] = useState<ProfileData>(EMPTY_PROFILE);
     const [saving, setSaving] = useState(false);
-    const [successMsg, setSuccessMsg] = useState('');
 
-    // Load profile from backend on mount
+
     useEffect(() => {
         if (!uid) return;
         const loadData = async () => {
             try {
                 const data = await api.getUserProfile(uid);
                 const p = data.profile || {};
-
                 setProfile({
-                    age: p.age || '',
-                    height: p.height || '',
-                    weight: p.weight || '',
+                    age: p.age || '—',
+                    height: p.height || '—',
+                    weight: p.weight || '—',
                     notifications: p.notifications ?? false,
                 });
             } catch (err) {
                 console.error('Failed to load profile:', err);
+            } finally {
+                setLoading(false);
             }
         };
         loadData();
@@ -65,110 +65,165 @@ const Profile: React.FC = () => {
     const handleSave = async () => {
         if (!uid) return;
         setSaving(true);
-        setSuccessMsg('');
         try {
             await api.updateProfile(uid, {
                 age: profile.age,
                 height: profile.height,
                 weight: profile.weight,
-                notifications: profile.notifications,
+                notifications: profile.notifications
             });
             setEditing(false);
-            setSuccessMsg('Profile updated!');
-            setTimeout(() => setSuccessMsg(''), 3000);
         } catch (err) {
-            console.error('Failed to update profile:', err);
+            console.error('Update error:', err);
         } finally {
             setSaving(false);
         }
     };
 
-    const updateField = (key: string, value: string) => {
-        setProfile(prev => ({ ...prev, [key]: value }));
+    const updateField = (key: keyof ProfileData, val: string) => {
+        setProfile(prev => ({ ...prev, [key]: val }));
     };
+
+    const toggleNotifications = async () => {
+        if (!uid) return;
+        const newStatus = !profile.notifications;
+        setProfile(prev => ({ ...prev, notifications: newStatus }));
+        try {
+            await api.updateProfile(uid, { notifications: newStatus });
+        } catch (err) {
+            console.error('Failed to toggle notifications:', err);
+        }
+    };
+
+
 
     return (
         <IonPage>
-            <IonContent className="profile-background" scrollY={true}>
-
-                {/* ── Avatar & Name ── */}
-                <div className="profile-header">
-                    <div className="profile-avatar-ring">
-                        <img src="/avatar.png" alt="Profile" className="profile-avatar-img" />
+            <IonContent className="endo-background" scrollY={true}>
+                
+                {/* ── Top Hero Area ── */}
+                <div className="profile-hero">
+                    <div className="profile-avatar-wrapper">
+                         <img 
+                            src="/avatar.png" 
+                            alt="Profile" 
+                        />
                     </div>
-                    <h1 className="profile-name">{name || 'User'}</h1>
-                    <p className="profile-email">{email || 'No email'}</p>
 
-                    {editing ? (
-                        <button className="profile-edit-btn" onClick={handleSave} disabled={saving}>
-                            <IonIcon icon={checkmarkCircleOutline} />
-                            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-                        </button>
-                    ) : (
-                        <button className="profile-edit-btn" onClick={() => setEditing(true)}>
-                            <IonIcon icon={createOutline} />
-                            <span>Edit Profile</span>
-                        </button>
-                    )}
+
+                    <h1 className="profile-name">{name || 'Anca'}</h1>
+                    <p className="profile-email">{email || 'maguiancaelena@gmail.com'}</p>
                 </div>
 
-                {/* ── Success message ── */}
-                {successMsg && <div className="profile-success">{successMsg}</div>}
-
-                {/* ── Info Card ── */}
-                <div className="profile-info-card">
-                    {FIELD_CONFIG.map((field, index) => (
-                        <React.Fragment key={field.key}>
-                            <div className="profile-row">
-                                <span className="profile-row-label">{field.label}</span>
-                                {editing && field.editable ? (
-                                    <input
-                                        className="profile-row-input"
-                                        type="text"
-                                        placeholder={field.placeholder}
-                                        value={profile[field.key as keyof ProfileData] as string}
-                                        onChange={(e) => updateField(field.key, e.target.value)}
-                                    />
-                                ) : (
-                                    <span className="profile-row-value">
-                                        {profile[field.key as keyof ProfileData]
-                                            ? `${profile[field.key as keyof ProfileData]}${field.suffix}`
-                                            : '—'}
-                                    </span>
-                                )}
-                            </div>
-                            {index < FIELD_CONFIG.length - 1 && (
-                                <div className="profile-gold-divider" />
-                            )}
-                        </React.Fragment>
-                    ))}
-
-                    {/* ── Notifications toggle (last row) ── */}
-                    <div className="profile-gold-divider" />
-                    <div className="profile-row">
-                        <span className="profile-row-label">Notifications</span>
-                        <label className={`profile-toggle ${!editing ? 'profile-toggle-disabled' : ''}`}>
-                            <input
-                                type="checkbox"
-                                checked={profile.notifications}
-                                disabled={!editing}
-                                onChange={() => {
-                                    setProfile(prev => ({ ...prev, notifications: !prev.notifications }));
-                                }}
+                {/* ── Stats Bar ── */}
+                <div className="profile-stats-bar">
+                    <div className="profile-stat-item">
+                        {editing ? (
+                            <input 
+                                className="stat-input" 
+                                value={profile.age} 
+                                onChange={e => updateField('age', e.target.value)}
                             />
-                            <span className="profile-toggle-slider"></span>
-                        </label>
+                        ) : (
+                            <span className="stat-val">{profile.age}</span>
+                        )}
+                        <span className="stat-lbl">Age</span>
+                    </div>
+                    <div className="profile-stat-item">
+                        {editing ? (
+                            <input 
+                                className="stat-input" 
+                                value={profile.height} 
+                                onChange={e => updateField('height', e.target.value)}
+                            />
+                        ) : (
+                            <span className="stat-val">{profile.height}</span>
+                        )}
+                        <span className="stat-lbl">cm</span>
+                    </div>
+                    <div className="profile-stat-item">
+                        {editing ? (
+                            <input 
+                                className="stat-input" 
+                                value={profile.weight} 
+                                onChange={e => updateField('weight', e.target.value)}
+                            />
+                        ) : (
+                            <span className="stat-val">{profile.weight}</span>
+                        )}
+                        <span className="stat-lbl">kg</span>
                     </div>
                 </div>
 
-                {/* ── Log Out Button ── */}
-                <div className="profile-logout-wrapper">
-                    <button className="profile-logout-btn" onClick={handleLogout}>
-                        <IonIcon icon={logOutOutline} className="profile-logout-icon" />
-                        <span>Log Out</span>
-                    </button>
-                </div>
 
+                {/* ── Bottom Content ── */}
+                <div className="profile-content">
+                    
+                    {/* Account Section */}
+                    <p className="profile-section-label">Account</p>
+                    <div className="profile-menu-card">
+                        <div className="profile-menu-item" onClick={() => editing ? handleSave() : setEditing(true)}>
+                            <div className="menu-icon-box" style={editing ? { background: 'var(--plum)', color: 'white' } : {}}>
+                                <IonIcon icon={personOutline} />
+                            </div>
+                            <div className="menu-text-box">
+                                <p className="menu-title">{editing ? (saving ? 'Saving...' : 'Save Changes') : 'Personal Info'}</p>
+                                <p className="menu-subtitle">{editing ? 'Tap to confirm updates' : 'Edit your details'}</p>
+                            </div>
+                            {!editing && <IonIcon icon={chevronForwardOutline} className="menu-arrow" />}
+                        </div>
+
+                        <div className="profile-menu-item" onClick={() => history.push('/insights')}>
+                            <div className="menu-icon-box" style={{ background: 'rgba(195, 90, 121, 0.08)', color: '#C35A79' }}>
+                                <IonIcon icon={analyticsOutline} />
+                            </div>
+                            <div className="menu-text-box">
+                                <p className="menu-title">My Health Data</p>
+                                <p className="menu-subtitle">Cycle history & logs</p>
+                            </div>
+                            <IonIcon icon={chevronForwardOutline} className="menu-arrow" />
+                        </div>
+                    </div>
+
+                    {/* Preferences Section */}
+                    <p className="profile-section-label">Preferences</p>
+                    <div className="profile-menu-card">
+                        <div className="profile-menu-item">
+                            <div className="menu-icon-box" style={{ background: 'rgba(232, 160, 191, 0.08)', color: '#A4215B' }}>
+                                <IonIcon icon={notificationsOutline} />
+                            </div>
+                            <div className="menu-text-box">
+                                <p className="menu-title">Notifications</p>
+                                <p className="menu-subtitle">Period & symptom reminders</p>
+                            </div>
+                            <label className="toggle-switch">
+                                <input 
+                                    type="checkbox" 
+                                    checked={profile.notifications} 
+                                    onChange={toggleNotifications}
+                                />
+                                <span className="slider"></span>
+                            </label>
+                        </div>
+                        <div className="profile-menu-item" onClick={() => {}}>
+                            <div className="menu-icon-box" style={{ background: 'rgba(212, 160, 23, 0.08)', color: '#D4A017' }}>
+                                <IonIcon icon={lockClosedOutline} />
+                            </div>
+                            <div className="menu-text-box">
+                                <p className="menu-title">Privacy & Security</p>
+                                <p className="menu-subtitle">Data & permissions</p>
+                            </div>
+                            <IonIcon icon={chevronForwardOutline} className="menu-arrow" />
+                        </div>
+                    </div>
+
+                    {/* Action Section */}
+                    <button className="profile-logout-btn" onClick={handleLogout}>
+                        <IonIcon icon={logOutOutline} />
+                        Logout
+                    </button>
+
+                </div>
             </IonContent>
         </IonPage>
     );

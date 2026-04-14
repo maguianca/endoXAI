@@ -6,44 +6,67 @@ import './Login.css';
 const Login: React.FC = () => {
     const history = useHistory();
 
-    return (
-        <IonPage>
-            <IonContent className="login-background" scrollY={true}>
-                <div className="login-container">
+    React.useEffect(() => {
+        document.body.classList.add('auth-theme');
+        const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeColorMeta) themeColorMeta.setAttribute('content', '#11082E');
+        
+        // ✨ Capacitor StatusBar Handling (for iPhone native)
+        try {
+            import('@capacitor/status-bar').then(({ StatusBar }) => {
+                StatusBar.setBackgroundColor({ color: '#11082E' }).catch(() => {});
+                StatusBar.setStyle({ style: import('@capacitor/status-bar').then(m => m.Style.Dark) as any }).catch(() => {});
+            });
+        } catch (e) {}
 
-                    {/*Logo*/}
-                    <div className="login-logo-section">
-                        <img src="/logo.png" alt="endoAI" className="login-logo-img" />
+        return () => {
+            document.body.classList.remove('auth-theme');
+            if (themeColorMeta) themeColorMeta.setAttribute('content', '#FFF8F0');
+            try {
+                import('@capacitor/status-bar').then(({ StatusBar }) => {
+                    StatusBar.setBackgroundColor({ color: '#FFF8F0' }).catch(() => {});
+                    StatusBar.setStyle({ style: import('@capacitor/status-bar').then(m => m.Style.Light) as any }).catch(() => {});
+                });
+            } catch (e) {}
+        };
+    }, []);
+
+    return (
+        <IonPage className="auth-theme-page" style={{ backgroundColor: '#11082E' }}>
+            <IonContent className="auth-background" scrollY={true} fullscreen={true}>
+                <div className="auth-container">
+
+                    {/* Hero — Logo + Brand */}
+                    <div className="auth-hero">
+                        <img src="/Designer.png" alt="endoAI" className="auth-logo-img" />
                     </div>
 
-                    {/*Welcome card*/}
-                    <div className="login-card">
-                        <h1 className="login-welcome-title">
-                            Welcome to endo<span className="login-highlight">AI</span>!
-                        </h1>
-                        <p className="login-description">
+                    {/* Card */}
+                    <div className="auth-card">
+                        <div className="auth-card-handle" />
+                        <h2 className="auth-title">Welcome to EndoXAI!</h2>
+                        <p className="auth-subtitle">
                             Stay informed about your period dates, symptoms, and
                             endometriosis patterns. Take control of your reproductive
-                            health with our intuitive AI-powered tool.
+                            health with our AI-powered companion.
                         </p>
 
-                        {/*Sign up with Email*/}
                         <button
-                            className="login-btn-primary"
+                            className="auth-btn-primary"
                             onClick={() => history.push('/signup')}
                         >
+                            <span className="auth-btn-icon">✦</span>
                             Sign up with Email
                         </button>
 
-                        <div className="login-divider">
+                        <div className="auth-divider">
                             <span>or</span>
                         </div>
 
-                        {/* Already have account */}
-                        <p className="login-switch-text">
+                        <p className="auth-switch-text">
                             Already have an account?{' '}
                             <button
-                                className="login-switch-link"
+                                className="auth-switch-link"
                                 onClick={() => history.push('/signin')}
                             >
                                 Sign in

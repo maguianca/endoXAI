@@ -1,24 +1,35 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { IonPage, IonContent, IonIcon } from '@ionic/react';
-import { arrowBack, searchOutline, chevronDownOutline, chevronUpOutline, checkmarkCircle, ellipseOutline } from 'ionicons/icons';
+import { 
+    chevronDownOutline, 
+    chevronUpOutline, 
+    checkmarkOutline, 
+    chevronBackOutline,
+    waterOutline,
+    bandageOutline,
+    medkitOutline,
+    heartHalfOutline,
+    leafOutline,
+    sunnyOutline
+} from 'ionicons/icons';
 import { useHistory, useLocation } from 'react-router-dom';
 import { useAuth } from '../useAuth';
 import api from '../firebaseConfig';
-import { todayLocalISO, parseISO, getMonthYearLabel } from '../lib/dateUtils';
+import { todayLocalISO, formatFullDate } from '../lib/dateUtils';
 import { useCycleStore } from '../store/cycleStore';
 import './LogSymptoms.css';
 
 interface SymptomCategory {
     id: string;
-    emoji: string;
+    icon: any;
     title: string;
     symptoms: string[];
 }
 
 const CATEGORIES: SymptomCategory[] = [
     {
-        id: 'pain_menstrual',
-        emoji: '🩸',
+        id: 'period_pain',
+        icon: waterOutline,
         title: 'Period & Pain',
         symptoms: [
             'Menstrual pain (Dysmenorrhea)',
@@ -30,8 +41,8 @@ const CATEGORIES: SymptomCategory[] = [
         ],
     },
     {
-        id: 'pain_general',
-        emoji: '😣',
+        id: 'physical_pain',
+        icon: bandageOutline,
         title: 'Physical Pain',
         symptoms: [
             'Pain / Chronic pain',
@@ -46,8 +57,8 @@ const CATEGORIES: SymptomCategory[] = [
         ],
     },
     {
-        id: 'sex_repro',
-        emoji: '🩺',
+        id: 'reproductive',
+        icon: medkitOutline,
         title: 'Reproductive Health',
         symptoms: [
             'Painful / Burning pain during sex (Dyspareunia)',
@@ -56,14 +67,13 @@ const CATEGORIES: SymptomCategory[] = [
             'Vaginal Pain/Pressure',
             'Painful ovulation',
             'Ovarian cysts',
-            'Cysts (unspecified)',
             'Infertility',
             'Hormonal problems',
         ],
     },
     {
         id: 'digestive',
-        emoji: '🫄',
+        icon: heartHalfOutline,
         title: 'Digestive & GI',
         symptoms: [
             'Bloating',
@@ -77,7 +87,7 @@ const CATEGORIES: SymptomCategory[] = [
     },
     {
         id: 'energy_mood',
-        emoji: '😴',
+        icon: leafOutline,
         title: 'Energy & Mood',
         symptoms: [
             'Fatigue / Chronic fatigue',
@@ -88,7 +98,7 @@ const CATEGORIES: SymptomCategory[] = [
     },
     {
         id: 'other',
-        emoji: '🤒',
+        icon: sunnyOutline,
         title: 'Other Symptoms',
         symptoms: [
             'Acne / pimples',
@@ -102,26 +112,18 @@ const LogSymptoms: React.FC = () => {
     const { uid } = useAuth();
     const fetchAll = useCycleStore(s => s.fetchAll);
     const [selected, setSelected] = useState<Set<string>>(new Set());
-    const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['pain_menstrual']));
-    const [search, setSearch] = useState('');
+    const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['period_pain']));
     const [saving, setSaving] = useState(false);
 
-    // Read date from query param or default to today (using todayLocalISO)
+    // Date from query param
     const dateStr = useMemo(() => {
         const params = new URLSearchParams(location.search);
         const d = params.get('date');
-        if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
-        return todayLocalISO();
+        return (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) ? d : todayLocalISO();
     }, [location.search]);
 
-    // Format for display (using dateUtils)
-    const displayDate = useMemo(() => {
-        const { year, month, day } = parseISO(dateStr);
-        const monthLabel = getMonthYearLabel(year, month).split(' ')[0];
-        return `${monthLabel} ${day}, ${year}`;
-    }, [dateStr]);
+    const isPast = dateStr < todayLocalISO();
 
-    // Load existing symptoms for this date from backend
     const loadSymptoms = useCallback(async () => {
         if (!uid) return;
         try {
@@ -139,20 +141,20 @@ const LogSymptoms: React.FC = () => {
 
     useEffect(() => { loadSymptoms(); }, [loadSymptoms]);
 
-    const toggleSymptom = (symptom: string) => {
+    const toggleSymptom = (s: string) => {
+
         setSelected(prev => {
             const next = new Set(prev);
-            if (next.has(symptom)) next.delete(symptom);
-            else next.add(symptom);
+            if (next.has(s)) next.delete(s); else next.add(s);
             return next;
         });
     };
 
-    const toggleCategory = (catId: string) => {
+    const toggleCategory = (id: string) => {
+
         setExpandedCats(prev => {
             const next = new Set(prev);
-            if (next.has(catId)) next.delete(catId);
-            else next.add(catId);
+            if (next.has(id)) next.delete(id); else next.add(id);
             return next;
         });
     };
@@ -161,132 +163,91 @@ const LogSymptoms: React.FC = () => {
         if (!uid) return;
         setSaving(true);
         try {
-            const symptoms = Array.from(selected);
-            await api.logSymptoms(uid, dateStr, symptoms);
-            // Forțează împrospătarea agendei aplicației tatic al calendarului înainte să închidă ecranul!
+            await api.logSymptoms(uid, dateStr, Array.from(selected));
             await fetchAll(uid, true);
             history.goBack();
         } catch (err) {
-            console.error('Failed to save symptoms:', err);
+            console.error('Save error:', err);
         } finally {
             setSaving(false);
         }
     };
 
-    // Filter categories/symptoms by search
-    const filteredCategories = useMemo(() => {
-        if (!search.trim()) return CATEGORIES;
-        const q = search.toLowerCase();
-        return CATEGORIES.map(cat => ({
-            ...cat,
-            symptoms: cat.symptoms.filter(s => s.toLowerCase().includes(q)),
-        })).filter(cat => cat.symptoms.length > 0);
-    }, [search]);
-
-    const selectedCount = selected.size;
-
     return (
         <IonPage>
-            <IonContent className="log-background" scrollY={true}>
+            <div className="log-header-nav">
+                <button className="log-nav-back" onClick={() => history.goBack()}>
+                    <IonIcon icon={chevronBackOutline} /> Back
+                </button>
+                <h1 className="log-nav-title">Log Symptoms</h1>
+                <button className="log-nav-save" onClick={handleSave} disabled={saving}>
+                    {saving ? '...' : 'Save'}
+                </button>
+            </div>
 
-                {/* ── Header ── */}
-                <div className="log-header">
-                    <button className="log-back-btn" onClick={() => history.goBack()}>
-                        <IonIcon icon={arrowBack} />
+            <IonContent className="log-page-bg" scrollY={true}>
+                
+                {/* ── Date Section ── */}
+                <div className="log-date-card">
+                    <div className="log-date-info">
+                        <h4>Logging for</h4>
+                        <p>{formatFullDate(dateStr).split(', ')[1]}, {formatFullDate(dateStr).split(', ')[2]}</p>
+                    </div>
+                    {isPast && <div className="log-date-badge">Past day</div>}
+                </div>
+
+                {/* ── Categories ── */}
+                {CATEGORIES.map(cat => {
+                    const isExp = expandedCats.has(cat.id);
+                    const count = cat.symptoms.filter(s => selected.has(s)).length;
+
+                    return (
+                        <div key={cat.id} className="log-accordion-card">
+                            <button className="log-acc-header" onClick={() => toggleCategory(cat.id)}>
+                                <div className="log-acc-icon"><IonIcon icon={cat.icon} /></div>
+                                <div className="log-acc-title">
+                                    {cat.title}
+                                    {count > 0 && <span className="log-acc-badge">{count}</span>}
+                                </div>
+                                <IonIcon icon={isExp ? chevronUpOutline : chevronDownOutline} className="log-acc-chevron" />
+                            </button>
+                            
+                            {isExp && (
+                                <div className="log-acc-content">
+                                    {cat.symptoms.map(s => {
+                                        const active = selected.has(s);
+                                        return (
+                                            <button 
+                                                key={s} 
+                                                className={`log-symp-row ${active ? 'log-symp-row--active' : ''}`}
+                                                onClick={() => toggleSymptom(s)}
+                                            >
+                                                <span className="log-symp-label">{s}</span>
+                                                <div className="log-symp-check">
+                                                    {active && <IonIcon icon={checkmarkOutline} className="log-symp-check-icon" />}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
+
+                {/* ── Bottom Save Action ── */}
+                <div className="log-bottom-bar">
+                    <button className="log-main-save-btn" onClick={handleSave} disabled={saving}>
+                        <span className="log-emoji-btn">😊</span>
+                        <span>{saving ? 'Saving...' : `Save (${selected.size})`}</span>
                     </button>
-                    <div>
-                        <h1 className="log-title">Log Symptoms</h1>
-                        <p className="log-date">{displayDate}</p>
-                    </div>
-                </div>
-
-                {/* ── Search bar ── */}
-                <div className="log-search-wrapper">
-                    <IonIcon icon={searchOutline} className="log-search-icon" />
-                    <input
-                        type="text"
-                        className="log-search-input"
-                        placeholder="Search symptoms..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
-
-                {/* ── Selected count badge ── */}
-                {selectedCount > 0 && (
-                    <div className="log-selected-badge">
-                        <span>{selectedCount} symptom{selectedCount !== 1 ? 's' : ''} selected</span>
-                    </div>
-                )}
-
-                {/* ── Single white card with all categories ── */}
-                <div className="log-single-card">
-                    {filteredCategories.map((cat, catIndex) => {
-                        const isExpanded = expandedCats.has(cat.id) || search.trim().length > 0;
-                        const catSelectedCount = cat.symptoms.filter(s => selected.has(s)).length;
-
-                        return (
-                            <React.Fragment key={cat.id}>
-                                {/* Category header */}
-                                <button
-                                    className="log-cat-header"
-                                    onClick={() => toggleCategory(cat.id)}
-                                >
-                                    <div className="log-cat-left">
-                                        <span className="log-cat-emoji">{cat.emoji}</span>
-                                        <span className="log-cat-title">{cat.title}</span>
-                                        {catSelectedCount > 0 && (
-                                            <span className="log-cat-badge">{catSelectedCount}</span>
-                                        )}
-                                    </div>
-                                    <IonIcon
-                                        icon={isExpanded ? chevronUpOutline : chevronDownOutline}
-                                        className="log-cat-chevron"
-                                    />
-                                </button>
-
-                                {/* Symptoms list (expanded) */}
-                                {isExpanded && (
-                                    <div className="log-symptoms-list">
-                                        {cat.symptoms.map((symptom, idx) => {
-                                            const isChecked = selected.has(symptom);
-                                            return (
-                                                <React.Fragment key={symptom}>
-                                                    <button
-                                                        className={`log-symptom-row ${isChecked ? 'log-symptom-row--active' : ''}`}
-                                                        onClick={() => toggleSymptom(symptom)}
-                                                    >
-                                                        <span className="log-symptom-name">{symptom}</span>
-                                                        <IonIcon
-                                                            icon={isChecked ? checkmarkCircle : ellipseOutline}
-                                                            className={`log-symptom-check ${isChecked ? 'log-symptom-check--active' : ''}`}
-                                                        />
-                                                    </button>
-                                                    {idx < cat.symptoms.length - 1 && (
-                                                        <div className="log-symptom-divider" />
-                                                    )}
-                                                </React.Fragment>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-
-                                {/* Gold divider between categories (not after last) */}
-                                {catIndex < filteredCategories.length - 1 && (
-                                    <div className="log-cat-divider" />
-                                )}
-                            </React.Fragment>
-                        );
-                    })}
-                </div>
-
-                {/* ── Save Button ── */}
-                <div className="log-save-wrapper">
-                    <button className="log-save-btn" onClick={handleSave} disabled={saving}>
-                        {saving ? 'Saving...' : `Save ${selectedCount > 0 ? `(${selectedCount})` : ''}`}
+                    <button className="log-secondary-back" onClick={() => history.goBack()}>
+                        <IonIcon icon={chevronBackOutline} />
+                        Back
                     </button>
                 </div>
 
+                <div className="page-footer-spacer" />
             </IonContent>
         </IonPage>
     );

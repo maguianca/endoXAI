@@ -1,23 +1,30 @@
-/* For information on how to create your own theme, please refer to:
-http://ionicframework.com/docs/theming/ */
+/* ══════════════════════════════════════════════════════
+   EndoAI — Tab Bar (Luxury Wellness Theme)
+   ══════════════════════════════════════════════════════ */
 
 /* ── Tab Bar styling ── */
 .custom-tab-bar {
-    --background: #ffffff;
+    --background: #FFFFFF;
     --border: none;
-    box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 -4px 24px rgba(45, 27, 105, 0.06);
     padding-bottom: env(safe-area-inset-bottom, 8px);
+    border-top: 1px solid rgba(232, 160, 191, 0.1);
 }
 
 .custom-tab-bar ion-tab-button {
-    --color: #8a7a80;
-    --color-selected: #A4215B;
-    font-size: 0.72rem;
+    --color: #9B8FA3;
+    --color-selected: #2D1B69;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.7rem;
     font-weight: 600;
-    letter-spacing: 0.2px;
+    letter-spacing: 0.3px;
+    transition: color 0.2s ease;
+}
+
+.custom-tab-bar ion-tab-button.tab-selected {
+    --color-selected: #2D1B69;
 }
 
 .custom-tab-bar ion-tab-button ion-icon {
-    font-size: 24px;
-    stroke-width: 32px;
+    font-size: 22px;
 }

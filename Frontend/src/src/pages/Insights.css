@@ -1,122 +1,110 @@
 /* ══════════════════════════════════════════════════════
-   EndoTrack — Insights Screen (PREMIUM EDITION)
-   Theme: Blush, Gold & Raspberry
+   EndoAI — Insights Screen (Luxury Wellness)
+   Deep Plum + Cream + Gold
    ══════════════════════════════════════════════════════ */
 
 .endo-background {
-    --background: linear-gradient(175deg, #FFF8E7 0%, #FFF3D6 45%, #FFEEC4 100%);
+    --background: var(--bg-page, #FFF8F0);
 }
 
-.insights-premium-header {
-    padding: 60px 24px 20px;
-    background: linear-gradient(180deg, rgba(255, 193, 7, 0.1) 0%, transparent 100%);
-    text-align: center;
-}
-
-.header-badge {
-    display: inline-block;
-    background: rgba(164, 33, 91, 0.1);
-    color: #A4215B;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    margin-bottom: 12px;
-    border: 1px solid rgba(164, 33, 91, 0.2);
-}
-
-.header-title {
-    margin: 0;
-    font-size: 2.2rem;
-    font-weight: 800;
-    color: #4A3B42;
-    letter-spacing: -1px;
-}
-
-.gold-text {
-    color: #FFC107;
-}
-
-.header-desc {
-    margin: 8px 30px;
-    font-size: 0.9rem;
-    color: #7a6970;
-    line-height: 1.4;
-}
-
-.insights-scroll-area {
-    padding: 10px 20px 60px;
-}
-
-/* Premium Card Base */
-.premium-card {
-    background: #FFFFFF;
-    border-radius: 28px;
-    padding: 24px;
-    margin-bottom: 20px;
-    box-shadow: 0 4px 16px rgba(194, 24, 91, 0.05),
-                0 10px 40px rgba(194, 24, 91, 0.08);
-    position: relative;
-    overflow: hidden;
-    animation: slideUpFade 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.risk-hero {
-    border: 1px solid rgba(255, 193, 7, 0.3);
-    background: radial-gradient(circle at top right, #FFF5F7, #FFFFFF 60%);
-}
-
-.hero-top {
+/* ─── Header ─── */
+.insights-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 10px;
+    padding: 16px 24px 0;
+    padding-top: calc(env(safe-area-inset-top, 16px) + 16px);
+    animation: insSlideDown 0.5s ease-out both;
 }
 
-.hero-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: #FFC107;
-    padding: 6px 12px;
-    border-radius: 12px;
-    color: #FFFFFF;
-    font-size: 0.75rem;
+.insights-header h1 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 2rem;
     font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
 }
 
-.verified-icon {
-    font-size: 22px;
-    color: #FFC107;
+/* Time Range Picker */
+.ins-range-picker {
+    display: flex;
+    gap: 4px;
+    background: rgba(45, 27, 105, 0.06);
+    border-radius: 12px;
+    padding: 3px;
 }
 
-/* GAUGE SECTION */
+.ins-range-btn {
+    border: none;
+    background: transparent;
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 6px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.ins-range-btn.active {
+    background: var(--plum);
+    color: #FFF8F0;
+    box-shadow: 0 2px 8px rgba(45, 27, 105, 0.25);
+}
+
+/* ─── Scroll Area ─── */
+.insights-scroll-area {
+    padding: 16px 20px 60px;
+}
+
+/* ─── Hero Risk Card ─── */
+.premium-card {
+    background: var(--surface, #fff);
+    border-radius: var(--radius-lg, 24px);
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-md, 0 4px 16px rgba(45, 27, 105, 0.08));
+    border: 1px solid rgba(232, 160, 191, 0.08);
+    position: relative;
+    overflow: hidden;
+    animation: insSlideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.risk-hero {
+    background: linear-gradient(145deg, #2D1B69 0%, #3B2580 45%, #4A3096 100%);
+    border: none;
+    padding: 22px 24px;
+    box-shadow: 0 8px 32px rgba(45, 27, 105, 0.35);
+}
+
+/* GAUGE SECTION — Flex layout */
 .gauge-section {
     display: flex;
     align-items: center;
-    gap: 30px;
-    margin: 30px 0;
+    gap: 20px;
 }
 
 .svg-container {
     position: relative;
-    width: 150px;
-    height: 150px;
+    width: 130px;
+    height: 130px;
+    flex-shrink: 0;
 }
 
 .gauge-bg {
     fill: none;
-    stroke: #FCE4EC;
-    stroke-width: 12;
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 10;
 }
 
 .gauge-progress {
     fill: none;
-    stroke: #A4215B;
-    stroke-width: 12;
+    stroke: #D4A017; /* 🌟 GOLD — la fel ca cercul de pe Home */
+    stroke-width: 10;
     stroke-linecap: round;
-    transition: stroke-dashoffset 1s ease-out;
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .gauge-center {
@@ -130,66 +118,95 @@
 }
 
 .gauge-percent {
-    font-size: 2.3rem;
-    font-weight: 800;
-    color: #A4215B;
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 700;
+    color: #FFF8F0;
     line-height: 1;
 }
 
 .gauge-label {
-    font-size: 0.65rem;
-    color: #7a6970;
+    font-family: var(--font-body);
+    font-size: 0.55rem;
+    color: rgba(255, 248, 240, 0.5);
     font-weight: 700;
-    letter-spacing: 1px;
+    letter-spacing: 1.5px;
+    margin-top: 2px;
 }
 
-/* RISK INFO */
+/* RISK INFO — Right side of gauge */
 .risk-badge-info {
     flex: 1;
 }
 
 .risk-level-banner {
-    background: #A4215B;
-    color: white;
-    padding: 10px 20px;
-    border-radius: 16px;
-    font-weight: 800;
-    font-size: 1.1rem;
-    text-align: center;
-    box-shadow: 0 4px 15px rgba(164, 33, 91, 0.2);
-    margin-bottom: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    color: #FFF8F0;
+    padding: 6px 14px;
+    border-radius: var(--radius-full, 9999px);
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.3px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.risk-level-banner.low { background: #1ABC9C; box-shadow: 0 4px 15px rgba(26, 188, 156, 0.2); }
-.risk-level-banner.medium { background: #E67E22; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.2); }
-
-.risk-updated-at {
-    font-size: 0.72rem;
-    color: #999;
-    text-align: center;
-    font-style: italic;
+.risk-level-banner::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #D4A017;
+    box-shadow: 0 0 6px rgba(212, 160, 23, 0.5);
 }
 
-/* SHAP XAI Visuals 📊 */
+.risk-level-banner.low::before { background: #D4A017; }
+.risk-level-banner.medium::before { background: #E67E22; }
+.risk-level-banner.high::before { background: #E86A7E; }
+
+.risk-hero-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #FFF8F0;
+    line-height: 1.2;
+}
+
+.risk-hero-subtitle {
+    margin: 6px 0 0;
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    color: rgba(255, 248, 240, 0.5);
+    line-height: 1.4;
+}
+
+/* ─── SHAP XAI Section ─── */
 .xai-lite-section {
-    margin-top: 15px;
+    margin-top: 20px;
     padding-top: 20px;
-    border-top: 1px solid #F0E0E4;
+    border-top: 1px solid rgba(232, 160, 191, 0.12);
 }
 
 .xai-title {
+    font-family: var(--font-body);
     font-size: 0.72rem;
-    font-weight: 800;
-    color: #7a6970;
-    letter-spacing: 1px;
-    margin-bottom: 20px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1.5px;
+    margin-bottom: 18px;
     text-transform: uppercase;
 }
 
 .shap-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
 }
 
 .shap-item {
@@ -205,21 +222,24 @@
 }
 
 .symptom-name {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #4A3B42;
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-primary);
 }
 
 .symptom-impact {
-    font-size: 0.8rem;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
     font-weight: 700;
 }
-.impact-txt-pos { color: #E86A7E; }
+
+.impact-txt-pos { color: #C35A79; }
 .impact-txt-neg { color: #56AB91; }
 
 .impact-bar-track {
-    height: 6px;
-    background: rgba(0, 0, 0, 0.05);
+    height: 5px;
+    background: rgba(45, 27, 105, 0.05);
     border-radius: 3px;
     overflow: hidden;
 }
@@ -231,7 +251,7 @@
 }
 
 .impact-pos {
-    background: linear-gradient(90deg, #FFA6B5, #E86A7E);
+    background: linear-gradient(90deg, #E8A0BF, #C35A79);
 }
 
 .impact-neg {
@@ -239,95 +259,137 @@
 }
 
 .xai-footer {
-    margin-top: 20px;
-    font-size: 0.65rem;
-    color: #888;
+    margin-top: 18px;
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    color: var(--text-muted);
     text-align: center;
     font-style: italic;
     line-height: 1.4;
 }
 
-/* Stats Row Grid */
+/* ─── Stats Row ─── */
 .stats-grid-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 15px;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    animation: insSlideUp 0.6s ease-out 0.2s both;
 }
 
 .mini-stat {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 16px;
+    gap: 6px;
+    padding: 16px 12px;
 }
 
 .mini-stat-icon {
     width: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 20px;
 }
 
-.mini-stat-icon.p-icon { background: rgba(164, 33, 91, 0.1); color: #A4215B; }
-.mini-stat-icon.s-icon { background: rgba(255, 193, 7, 0.1); color: #FFC107; }
+.mini-stat-icon.p-icon {
+    background: rgba(45, 27, 105, 0.08);
+    color: var(--plum);
+}
+
+.mini-stat-icon.s-icon {
+    background: rgba(195, 90, 121, 0.08);
+    color: #C35A79;
+}
+
+.mini-stat-icon.w-icon {
+    background: rgba(212, 160, 23, 0.08);
+    color: var(--gold);
+}
+
+.mini-stat-data {
+    text-align: center;
+}
 
 .ms-val {
     display: block;
-    font-size: 1.3rem;
-    font-weight: 800;
-    color: #4A3B42;
+    font-family: var(--font-heading);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1;
 }
 
 .ms-lbl {
-    font-size: 0.72rem;
-    color: #7a6970;
-    font-weight: 600;
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-top: 2px;
 }
 
-/* Advisory Card Styles */
+/* ─── Advisory Card ─── */
 .advisory-card {
-    background: #FFF9E6;
-    border: 1px dashed #FFC107;
+    background: rgba(232, 160, 191, 0.06);
+    border: 1px dashed rgba(232, 160, 191, 0.25);
+    animation: insSlideUp 0.6s ease-out 0.3s both;
 }
 
 .advisory-title {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
-.advisory-title ion-icon { font-size: 24px; color: #FFC107; }
-.advisory-title h4 { margin: 0; font-size: 1rem; font-weight: 700; color: #4A3B42; }
+.advisory-title ion-icon {
+    font-size: 20px;
+    color: var(--dusty-rose);
+}
+
+.advisory-title h4 {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
 
 .advisory-text {
-    font-size: 0.85rem;
-    color: #7a6970;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    color: var(--text-muted);
     line-height: 1.5;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 
 .action-link {
     background: none;
     border: none;
-    color: #A4215B;
-    font-weight: 800;
-    font-size: 0.9rem;
+    color: var(--plum);
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 0.85rem;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     padding: 0;
+    cursor: pointer;
 }
 
 .page-footer-spacer {
     height: 40px;
 }
 
-/* ANIMATIONS */
-@keyframes slideUpFade {
+/* ─── Animations ─── */
+@keyframes insSlideDown {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes insSlideUp {
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }
 }

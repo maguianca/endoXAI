@@ -5,7 +5,8 @@ import {
     IonIcon, IonLabel, setupIonicReact
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { homeOutline, barChartOutline, calendarOutline, personOutline } from 'ionicons/icons';
+import { homeOutline, pulseOutline, calendarOutline, personOutline } from 'ionicons/icons';
+
 import Home from './pages/Home';
 import Insights from './pages/Insights';
 import Calendar from './pages/Calendar';
@@ -28,7 +29,7 @@ import '@ionic/react/css/text-alignment.css';
 import '@ionic/react/css/text-transformation.css';
 import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
-import '@ionic/react/css/palettes/dark.system.css';
+// import '@ionic/react/css/palettes/dark.system.css';
 import './theme/variables.css';
 import './index.css'; // ✨ NEW: Activăm Refitting-ul de Design! ✨
 
@@ -72,9 +73,10 @@ const AppRoutes: React.FC = () => {
                                     <IonLabel>Home</IonLabel>
                                 </IonTabButton>
                                 <IonTabButton tab="insights" href="/insights">
-                                    <IonIcon icon={barChartOutline} />
+                                    <IonIcon icon={pulseOutline} />
                                     <IonLabel>Insights</IonLabel>
                                 </IonTabButton>
+
                                 <IonTabButton tab="calendar" href="/calendar">
                                     <IonIcon icon={calendarOutline} />
                                     <IonLabel>Calendar</IonLabel>

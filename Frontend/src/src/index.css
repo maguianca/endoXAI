@@ -1,3 +1,16 @@
+/* ══════════════════════════════════════════════════════
+   EndoAI — Global Design System (Luxury Wellness)
+   ──────────────────────────────────────────────────────
+   Palette:
+     Deep Plum:   #2D1B69
+     Dusty Rose:  #E8A0BF
+     Cream:       #FFF8F0
+     Gold Accent: #D4A017
+   Typography:
+     Headings:    Playfair Display
+     Body:        DM Sans
+   ══════════════════════════════════════════════════════ */
+
 /* Core Ionic CSS */
 @import '@ionic/react/css/core.css';
 @import '@ionic/react/css/normalize.css';
@@ -10,36 +23,114 @@
 @import '@ionic/react/css/flex-utils.css';
 @import '@ionic/react/css/display.css';
 
+/* ─── Design Tokens ─── */
 :root {
-  /* 🎨 Primary Palette - Blush & Gold */
-  --color-primary: #A4215B;
-  --color-primary-light: #FCE4EC;
-  --color-gold: #FFC107;
-  --color-gold-light: #FFF3D6;
-  
-  /* 🩸 Menstrual Flow Tokens (Pastel Bloom Theme) */
-  --flow-heavy: #D67690;  
-  --flow-medium: #EAA0B8; 
-  --flow-light: #FAD2E1;  
-  --flow-none: transparent;
+  /* 🎨 Primary Palette — Deep Plum & Rose */
+  --plum:            #2D1B69;
+  --plum-dark:       #1E1148;
+  --plum-light:      #3D2A7A;
+  --plum-muted:      #4A3780;
+  --dusty-rose:      #E8A0BF;
+  --dusty-rose-light:#F2C8DB;
+  --cream:           #FFF8F0;
+  --cream-warm:      #FFF5E8;
+  --gold:            #D4A017;
+  --gold-light:      #E8C35A;
+  --gold-muted:      rgba(212, 160, 23, 0.15);
 
-  /* 📄 Text Colors - Dark Plum */
-  --color-text: #4A3B43;
-  --color-text-muted: #8E7C84;
-  
-  /* 🏗️ Surfaces & Backgrounds */
-  --color-surface: #FFFFFF;
-  --color-bg-gradient: linear-gradient(175deg, #FFF8E7 0%, #FFF3D6 45%, #FFEEC4 100%);
-  
+  /* 🛠️ GLOBAL OVERRIDES FOR MOBILE (iPhone) */
+  --ion-background-color: #FFF8F0 !important;
+  --ion-item-background: #FFF8F0 !important;
+  --ion-card-background: #FFF8F0 !important;
+
+
+  /* 🩸 Flow Tokens */
+  --flow-heavy:  #D67690;
+  --flow-medium: #E8A0BF;
+  --flow-light:  #F2C8DB;
+  --flow-none:   transparent;
+
+  /* 📄 Text */
+  --text-dark:       #1E1148;
+  --text-primary:    #2D1B69;
+  --text-body:       #4A3B52;
+  --text-muted:      #8A7B92;
+  --text-on-plum:    #FFF8F0;
+  --text-on-plum-muted: rgba(255, 248, 240, 0.6);
+
+  /* 🏗️ Surfaces */
+  --surface:         #FFFFFF;
+  --surface-cream:   #FFF8F0;
+  --surface-glass:   rgba(255, 255, 255, 0.72);
+  --bg-page:         #FFF8F0;
+
   /* 📏 Spacing & Radii */
-  --radius-lg: 32px;
-  --radius-md: 20px;
-  --shadow-lux: 0 10px 40px rgba(164, 33, 91, 0.06);
+  --radius-xs:  8px;
+  --radius-sm:  12px;
+  --radius-md:  16px;
+  --radius-lg:  24px;
+  --radius-xl:  32px;
+  --radius-full: 9999px;
+
+  /* 🌑 Shadows */
+  --shadow-sm:  0 2px 8px rgba(45, 27, 105, 0.06);
+  --shadow-md:  0 4px 16px rgba(45, 27, 105, 0.08);
+  --shadow-lg:  0 8px 32px rgba(45, 27, 105, 0.1);
+  --shadow-gold: 0 4px 16px rgba(212, 160, 23, 0.2);
+
+  /* Typography */
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-/* 🏔️ Clase Globale pentru Refitting */
+/* ─── Global Resets ─── */
+* {
+  font-family: var(--font-body);
+}
+
+html, body {
+  background-color: #FFF8F0 !important;
+}
+
+
+h1, h2, h3, h4, h5, h6,
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+ion-content {
+  --background: var(--bg-page);
+}
+
+/* 🌙 THEME FOR AUTH PAGES (Forced Plum) */
+body.auth-theme {
+  background-color: #11082E !important;
+}
+
+body.auth-theme ion-app,
+body.auth-theme [role="main"],
+body.auth-theme ion-router-outlet,
+body.auth-theme ion-page,
+body.auth-theme ion-content {
+  --background: #11082E !important;
+  background-color: #11082E !important;
+}
+
+body.auth-theme #root, 
+body.auth-theme ion-app {
+  background: #11082E !important;
+}
+
+
+
+body.auth-theme ion-content::part(scroll) {
+  background-color: #11082E !important;
+}
+
+
+/* ─── Global Utility Classes ─── */
 .endo-page-content {
-  --background: var(--color-bg-gradient);
+  --background: var(--bg-page);
 }
 
 .endo-header {
@@ -51,50 +142,51 @@
 
 .endo-header h1 {
   margin: 0;
+  font-family: var(--font-heading);
   font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--color-text);
+  font-weight: 700;
+  color: var(--text-primary);
   letter-spacing: -0.5px;
 }
 
 .endo-header p {
   margin: 0;
   font-size: 0.95rem;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-weight: 500;
 }
 
 .endo-card {
-  background: var(--color-surface);
+  background: var(--surface);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lux);
+  box-shadow: var(--shadow-md);
   padding: 24px;
   margin: 16px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(232, 160, 191, 0.12);
 }
 
-/* 💍 SYMPTOMS INDICATOR (Golden Halo) — Global Garanție 💍 */
+/* 💍 SYMPTOMS INDICATOR (Golden Halo) — Global */
 .cal-cell--has-symptoms .cal-number-wrapper {
-  box-shadow: 0 0 0 2px #FFC107 !important; /* Inel auriu „nepieritor” de 2px */
+  box-shadow: 0 0 0 2px var(--gold) !important;
   z-index: 10 !important;
   border-radius: 50% !important;
 }
 
 .endo-btn-primary {
-  background: linear-gradient(135deg, var(--color-primary), #C2476D);
+  background: linear-gradient(135deg, var(--plum), var(--plum-light));
   color: white;
   border-radius: 18px;
-  font-weight: 800;
-  box-shadow: 0 6px 20px rgba(164, 33, 91, 0.2);
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(45, 27, 105, 0.25);
 }
 
-/* 🚨 FIX: Forțăm navigația să fie deasupra oricărui strat de design 🚨 */
+/* 🚨 FIX: Forțăm navigația să fie deasupra oricărui strat de design */
 ion-tab-bar {
   z-index: 999 !important;
   position: relative;
 }
 
 ion-tab-button {
-  --ripple-color: var(--color-primary);
+  --ripple-color: var(--plum);
   pointer-events: auto !important;
 }

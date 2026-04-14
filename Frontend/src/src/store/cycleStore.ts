@@ -10,8 +10,10 @@ interface CycleState {
     cycleHistory: any[] | null;
     flowMap: Record<string, string | null>;
     daysData: Record<string, DayData>;
+    cycleLength: number;
     status: 'idle' | 'loading' | 'success' | 'error';
     lastFetchedAt: number | null;
+
     
     // Actions
     fetchAll: (uid: string, force?: boolean) => Promise<void>;
@@ -57,8 +59,10 @@ export const useCycleStore = create<CycleState>()(
                 cycleHistory: null,
                 flowMap: {},
                 daysData: {},
+                cycleLength: 28,
                 status: 'idle',
                 lastFetchedAt: null,
+
 
                 fetchAll: async (uid, force = false) => {
                     const { lastFetchedAt, status } = get();
@@ -82,7 +86,9 @@ export const useCycleStore = create<CycleState>()(
                             state.lastFetchedAt = Date.now();
                             state.flowMap = buildFlowMap(current, history);
                             state.daysData = buildDaysData(current, history);
+                            state.cycleLength = historyRes.avgCycleLength || 28;
                         });
+
                     } catch {
                         set(state => { state.status = 'error'; });
                     }
@@ -108,7 +114,7 @@ export const useCycleStore = create<CycleState>()(
             })),
             { 
                 name: 'endotrack-cycle', 
-                partialize: (s) => ({ flowMap: s.flowMap, daysData: s.daysData }) 
+                partialize: (s) => ({ flowMap: s.flowMap, daysData: s.daysData, cycleLength: s.cycleLength }) 
             }
         )
     )

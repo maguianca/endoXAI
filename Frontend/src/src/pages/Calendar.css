@@ -1,378 +1,326 @@
 /* ══════════════════════════════════════════════════════
-   EndoTrack — Calendar (Refitted & Unified - VERSION 2.1)
+   EndoAI — Calendar Screen (Luxury Wellness)
+   Deep Plum + Cream + Gold
    ══════════════════════════════════════════════════════ */
 
-.calendar-special-header {
-    background: #FFF8E7;
+.calendar-header {
+    background: var(--bg-page, #FFF8F0);
+    padding: 16px 24px 0;
+    padding-top: calc(env(safe-area-inset-top, 16px) + 16px);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
     z-index: 100;
-    margin: 0;
-    padding-top: env(safe-area-inset-top, 0px);
 }
 
-.calendar-special-header .header-top-row {
+.cal-header-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    width: 100%;
-    padding: 1px 15px 5px;
-    margin: 0;
 }
 
-.cal-fab-btn {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: var(--color-surface);
-    color: var(--color-primary);
+.cal-header-top h1 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
+}
+
+/* ── Navigation Buttons ── */
+.cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cal-nav-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(45, 27, 105, 0.05);
+    border: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 12px rgba(164, 33, 91, 0.06);
-    border: none;
-    transition: transform 0.2s;
-}
-
-.cal-fab-btn:active {
-    transform: scale(0.9);
-}
-
-.cal-fab-btn ion-icon {
-    font-size: 22px;
-}
-
-.title-stack {
-    text-align: center;
-    flex: 1;
-}
-
-.title-stack h1 {
-    margin: 0 !important;
-    font-size: 1.6rem;
-    line-height: 1.2;
-}
-
-.title-stack p {
-    margin: 0 !important;
-    font-size: 0.75rem;
-    opacity: 0.7;
-}
-
-.cal-today-btn {
-    background: linear-gradient(135deg, var(--color-primary), #C2476D);
-    color: #fff;
-    border: none;
-    border-radius: 14px;
-    padding: 8px 16px;
-    font-size: 0.85rem;
-    font-weight: 800;
+    color: var(--plum);
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(164, 33, 91, 0.2);
+    transition: all 0.2s;
 }
 
-.cal-today-btn:active {
+.cal-nav-btn:active {
     transform: scale(0.9);
 }
 
-.glass-bar {
+.cal-month-label {
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    min-width: 100px;
+    text-align: center;
+}
+
+/* ── Weekdays Bar ── */
+.cal-weekdays {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    padding: 8px 24px;
-    position: sticky;
-    top: 0px;
-    background: #FFF8E7;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    z-index: 90;
-    border-bottom: 2px solid var(--color-gold-light);
+    padding: 0;
+    margin-top: 5px;
 }
 
 .cal-weekday {
     text-align: center;
+    font-family: var(--font-body);
     font-size: 0.75rem;
-    font-weight: 800;
-    color: var(--color-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
+    font-weight: 600;
+    color: #B8A8B0;
+    text-transform: capitalize;
 }
 
-.cal-scroll-container {
-    padding-bottom: 60px;
+/* ── Grid ── */
+.cal-scroll-area {
+    padding: 8px 20px 40px;
 }
-
-.month-block-card {
-    margin: 16px 20px 24px 20px;
-}
-
-.cal-month-title {
-    text-align: left;
-    font-size: 1.35rem;
-    font-weight: 900;
-    color: var(--color-text);
-    margin: 0 0 24px;
-    letter-spacing: -0.8px;
-}
-
-/* 🏔️ GRID & CELLS 🏔️ */
 
 .cal-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    row-gap: 16px;
+    row-gap: 8px;
+    column-gap: 4px;
 }
 
 .cal-cell {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 44px;
-    cursor: pointer;
+    height: 48px;
     position: relative;
-    transition: all 0.2s;
-    border-radius: 16px;
+    cursor: pointer;
 }
 
-/* 💍 Centered Number Circle 💍 */
-.cal-number-wrapper {
-    width: 32px;
-    height: 32px;
+.cal-cell-inner {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px; /* Smoothed squares as per mockup */
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    z-index: 2;
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    transition: all 0.2s;
     position: relative;
 }
 
-.cal-number {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--color-text);
-    line-height: 1;
+/* Days in current month vs others */
+.cal-cell--outside .cal-cell-inner {
+    opacity: 0.25;
 }
 
-
-.cal-cell--flow-heavy .cal-number-wrapper {
-    background: var(--flow-heavy);
-    box-shadow: 0 4px 10px rgba(232, 106, 126, 0.2);
+/* Period Days (Pink/Blush background) */
+.cal-cell--period .cal-cell-inner {
+    background: rgba(232, 160, 191, 0.25);
+    color: #A4215B;
 }
 
-.cal-cell--flow-heavy .cal-number {
-    color: white !important;
+/* Predicted Days (Lighter Pink dashed/dotted) */
+.cal-cell--predicted .cal-cell-inner {
+    background: rgba(232, 160, 191, 0.12);
+    border: 1px dashed rgba(232, 160, 191, 0.4);
+    color: #A4215B;
 }
 
-.cal-cell--flow-medium .cal-number-wrapper {
-    background: var(--flow-medium);
-    box-shadow: 0 4px 10px rgba(255, 166, 181, 0.15);
+/* Today / Selected (Deep Plum) */
+.cal-cell--selected .cal-cell-inner,
+.cal-cell--today .cal-cell-inner {
+    background: var(--plum);
+    color: #FFF8F0;
+    box-shadow: 0 4px 12px rgba(45, 27, 105, 0.25);
 }
 
-.cal-cell--flow-medium .cal-number {
-    color: white !important;
-}
-
-.cal-cell--flow-light .cal-number-wrapper {
-    background: var(--flow-light);
-}
-
-.cal-cell--flow-light .cal-number {
-    color: white !important;
-}
-
-.cal-cell--has-symptoms .cal-number-wrapper {
-    outline: 2px solid #FFC107 !important;
-    outline-offset: -2px;
-    border-radius: 50% !important;
-}
-
-.cal-cell--today::after {
-    content: '';
+/* Indicators */
+.cal-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #A4215B;
     position: absolute;
-    bottom: -2px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 5px;
-    height: 5px;
-    background: var(--color-primary);
-    border-radius: 50%;
-    box-shadow: 0 0 6px var(--color-primary);
+    bottom: 6px;
 }
 
-.cal-cell--today .cal-number {
-    color: var(--color-primary);
-    font-weight: 900;
+.cal-cell--today .cal-dot,
+.cal-cell--selected .cal-dot {
+    background: var(--gold);
 }
 
-.cal-cell--selected {
-    background: rgba(255, 193, 7, 0.15);
-    box-shadow: inset 0 0 0 2px var(--color-gold);
-}
-
-.cal-cell--empty {
-    pointer-events: none;
-}
-
-/* SPINNER */
-.cal-spinner-ring {
-    width: 36px;
-    height: 36px;
-    border: 4px solid var(--color-gold-light);
-    border-top: 4px solid var(--color-gold);
-    border-radius: 50%;
-    animation: calSpin 0.9s linear infinite;
-}
-
-@keyframes calSpin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-.cal-loading-top,
-.cal-infinite-spinner {
+/* ── Legend ── */
+.cal-legend {
     display: flex;
-    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    margin: 16px 0 24px;
+    padding: 0 10px;
+}
+
+.legend-item {
+    display: flex;
     align-items: center;
-    padding: 25px 0;
+    gap: 6px;
+    font-family: var(--font-body);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #B8A8B0;
 }
 
-/* Unified Sheets & Overlays */
-.log-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(74, 59, 66, 0.55);
-    backdrop-filter: blur(10px);
-    z-index: 9999;
-    display: flex;
-    align-items: flex-end;
+.legend-box {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
 }
 
-.log-sheet {
-    width: 100%;
-    max-height: 85dvh;
-    background: var(--color-bg-start);
-    border-radius: 36px 36px 0 0;
-    display: flex;
-    flex-direction: column;
-    padding-bottom: env(safe-area-inset-bottom, 20px);
-    overscroll-behavior: contain;
+.legend-box--today { background: var(--plum); }
+.legend-box--period { background: rgba(232, 160, 191, 0.25); }
+.legend-box--logged { background: transparent; border: 1.5px solid #A4215B; }
+.legend-box--predicted { background: rgba(232, 160, 191, 0.12); border: 1px dashed rgba(232, 160, 191, 0.4); }
+
+/* ── Details Card ── */
+.cal-details-card {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    box-shadow: var(--shadow-md);
+    margin-top: 10px;
+    animation: calSlideUp 0.6s ease-out both;
 }
 
-.log-sheet-handle {
-    width: 48px;
-    height: 6px;
-    background: #e8dbd4;
-    border-radius: 10px;
-    margin: 12px auto 6px;
-}
-
-.log-sheet-header {
+/* ─── Details Header (Date + Button) ─── */
+.cal-details-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 24px 10px;
-}
-
-.log-sheet-title {
-    font-size: 1.4rem;
-    font-weight: 900;
-    color: var(--color-text);
-    margin: 0;
-}
-
-.log-sheet-close {
-    font-size: 32px;
-    color: #ccbcbc;
-    cursor: pointer;
-}
-
-.log-sheet-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px 24px 30px;
-}
-
-.log-section-label {
-    font-size: 0.75rem;
-    font-weight: 900;
-    color: var(--color-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin: 0 0 10px;
-}
-
-.log-flow-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
     margin-bottom: 20px;
 }
 
-.log-flow-btn {
+.cal-details-date {
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin: 0 !important;
+    max-width: 50%;
+    line-height: 1.4;
+}
+
+.cal-quick-log-btn {
+    background: #7B61FF; /* Vibrant purple from screenshot */
+    background: var(--plum, #2D1B69);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 40px;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    font-weight: 700;
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 12px 6px;
-    background: #fff;
-    border: 2px solid #edeff2;
-    border-radius: 16px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--color-text);
+    gap: 8px;
+    box-shadow: 0 4px 12px rgba(45, 27, 105, 0.2);
+    cursor: pointer;
     transition: all 0.2s;
 }
 
-.log-flow-btn--active {
-    transform: translateY(-4px);
-    border-color: var(--color-primary);
-    background: var(--color-primary);
-    color: white;
-    box-shadow: 0 8px 16px rgba(164, 33, 91, 0.2);
+.cal-quick-log-btn:active {
+    transform: scale(0.95);
+    background: #11082E;
 }
 
-.log-symptom-chips {
+.cal-quick-log-btn ion-icon {
+    font-size: 1.1rem;
+}
+
+
+.cal-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 12px;
 }
 
-.log-symptom-chip {
-    padding: 6px 14px;
-    background: white;
-    border: 1.5px solid #edeff2;
-    border-radius: 22px;
-    font-size: 0.75rem;
+.cal-chip {
+    padding: 8px 16px;
+    background: rgba(45, 27, 105, 0.04);
+    border-radius: var(--radius-full);
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--plum);
+}
+
+.cal-chip--flow {
+    background: rgba(195, 90, 121, 0.08);
+    color: #C35A79;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cal-chip-icon {
+    font-size: 14px;
+}
+
+/* ── Prediction Card ── */
+.cal-prediction-card {
+    background: rgba(45, 27, 105, 0.04);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 20px;
+    border: 1px dashed rgba(45, 27, 105, 0.1);
+}
+
+.cal-prediction-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--plum);
+    color: #FFF8F0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.cal-prediction-info {
+    flex: 1;
+}
+
+.cal-prediction-label {
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+
+.cal-prediction-text {
+    font-family: var(--font-heading);
+    font-size: 1.15rem;
     font-weight: 700;
-    color: var(--color-text-muted);
-    transition: all 0.2s;
+    color: var(--text-primary);
 }
 
-.log-symptom-chip--active {
-    background: var(--color-primary-light);
-    border-color: var(--color-primary);
-    color: var(--color-primary);
-    transform: scale(1.05);
+.cal-prediction-days {
+    color: var(--plum);
 }
 
-.log-symptoms-btn {
-    width: 100%;
-    padding: 12px;
-    background: rgba(164, 33, 91, 0.05);
-    border: 2px solid rgba(164, 33, 91, 0.1);
-    border-radius: 16px;
-    font-size: 0.9rem;
-    font-weight: 800;
-    color: var(--color-primary);
-    margin-bottom: 14px;
-}
-
-.log-save-btn {
-    width: 100%;
-    padding: 14px;
-    border: none;
-    font-size: 1rem;
-}
-
-.capitalize {
-    text-transform: capitalize;
+@keyframes calSlideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
 }
