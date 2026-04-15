@@ -14,12 +14,19 @@ import './Insights.css';
 
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { 
+    AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
+    ResponsiveContainer, LineChart, Line, Legend 
+} from 'recharts';
 
 const Insights: React.FC = () => {
     const { uid, name: userName } = useAuth();
-    
+
     // Reactively observe global cycle state
     const currentCycle = useCycleStore(s => s.currentCycle);
+    const cycleHistory = useCycleStore(s => s.cycleHistory) || [];
+    const storeAvgCycle = useCycleStore(s => s.cycleLength);
+    const storeAvgPeriod = useCycleStore(s => s.periodDuration);
     const fetchAll = useCycleStore(s => s.fetchAll);
 
     const [profile, setProfile] = useState<any>(null);
@@ -40,17 +47,48 @@ const Insights: React.FC = () => {
     const score = currentCycle?.endoScore ?? 0;
     const riskLevel = currentCycle?.riskLevel || 'Unknown';
     const currentCycleDay = currentCycle?.currentCycleDay || 0;
-    const avgCycleLength = currentCycle?.avgCycleLength || 28;
 
     const stats = {
-        avgCycle: currentCycle?.avgCycleLength ? `${currentCycle.avgCycleLength}` : '—',
-        avgPeriod: currentCycle?.avgPeriodDuration ? `${currentCycle.avgPeriodDuration}` : '—',
+        avgCycle: storeAvgCycle ? `${Math.round(storeAvgCycle)}` : '—',
+        avgPeriod: storeAvgPeriod ? `${Math.round(storeAvgPeriod)}` : '—',
     };
 
     const radius = 50;
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference - (score / 100) * circumference;
-    const daysToNextPeriod = Math.max(0, avgCycleLength - currentCycleDay);
+    const daysToNextPeriod = Math.round(Math.max(0, (storeAvgCycle || 28) - currentCycleDay));
+
+    // Prepare Chart Data
+    const getChartData = () => {
+        const raw = [...cycleHistory, currentCycle].filter(Boolean);
+        const cycleMap = new Map();
+        raw.forEach(c => {
+            if (c.startDate) cycleMap.set(c.startDate, c);
+        });
+        
+        let filtered = Array.from(cycleMap.values())
+            .sort((a, b) => a.startDate.localeCompare(b.startDate)); // Chronological for charts
+
+        if (timeRange === '3M') {
+            const threeMonthsAgo = new Date();
+            threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+            filtered = filtered.filter(c => new Date(c.startDate) >= threeMonthsAgo);
+        } else if (timeRange === '6M') {
+            const sixMonthsAgo = new Date();
+            sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+            filtered = filtered.filter(c => new Date(c.startDate) >= sixMonthsAgo);
+        }
+
+        return filtered.map(c => ({
+            date: new Date(c.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+            risk: Math.round(c.endoScore || 0),
+            cycle: c.cycleLength || 28,
+            period: c.periodDuration || 5,
+            fullDate: c.startDate
+        }));
+    };
+
+    const chartData = getChartData();
 
     const generatePDF = async () => {
         if (!uid || !currentCycle) return;
@@ -80,20 +118,138 @@ const Insights: React.FC = () => {
             doc.text(`Risk Score: ${Math.round(score)}%`, 14, 78);
             doc.text(`Classification: ${riskLevel} Risk`, 14, 84);
 
-            const shapMarkers = (currentCycle.shapMarkers || []).slice(0, 8);
-            if (shapMarkers.length > 0) {
-                const shapTable = shapMarkers.map((m: any) => [
-                    m.name,
-                    m.impact > 0 ? `+${m.impact.toFixed(2)}` : m.impact.toFixed(2),
-                    m.impact > 0 ? 'Increases Risk' : 'Decreases Risk'
-                ]);
-                autoTable(doc, {
-                    startY: 95,
-                    head: [['Feature/Symptom', 'SHAP Value', 'Influence']],
-                    body: shapTable,
-                    headStyles: { fillColor: [45, 27, 105] }
+            let nextY = 95;
+
+            // Gather and Dedup cycles
+            const rawAllCycles = [...cycleHistory, currentCycle].filter(Boolean);
+            const cycleMap = new Map();
+            rawAllCycles.forEach(c => {
+                if (c.startDate) cycleMap.set(c.startDate, c);
+            });
+            const uniqueCycles = Array.from(cycleMap.values())
+                .sort((a, b) => b.startDate.localeCompare(a.startDate))
+                .slice(0, 6);
+
+            uniqueCycles.forEach((cycle, index) => {
+                const pageHeight = doc.internal.pageSize.getHeight();
+                const pageWidth = doc.internal.pageSize.getWidth();
+
+                // Check if page break is needed before a new cycle
+                if (nextY > pageHeight - 60) {
+                    doc.addPage();
+                    nextY = 20;
+                }
+
+                // Cycle Header
+                doc.setFontSize(14); doc.setTextColor(45, 27, 105); doc.setFont('helvetica', 'bold');
+                doc.setDrawColor(200, 200, 200);
+                doc.line(14, nextY - 5, pageWidth - 14, nextY - 5);
+
+                doc.text(`Menstrual Cycle: ${cycle.startDate}`, 14, nextY);
+                nextY += 8;
+
+                // Cycle Score
+                doc.setFontSize(11); doc.setTextColor(0); doc.setFont('helvetica', 'normal');
+                if (cycle.endoScore !== undefined && cycle.endoScore !== null) {
+                    doc.text(`Endometriosis Risk Score: ${Math.round(cycle.endoScore)}% (${cycle.riskLevel || 'Unknown'} Risk)`, 14, nextY);
+                } else {
+                    doc.text(`Endometriosis Risk Score: Not calculated yet`, 14, nextY);
+                }
+                // Risk Factors (SHAP) mapped proportionally to absolute Risk Score
+                const totalRiskScore = Math.round(cycle.endoScore || 0);
+                const rawRiskFactors = cycle.shapMarkers || [];
+                const positiveLogOddsSum = rawRiskFactors.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
+
+                const mapImpactToPercent = (impact: number) => {
+                    if (positiveLogOddsSum <= 0.0001) return 0;
+                    return Math.round((impact / positiveLogOddsSum) * totalRiskScore);
+                };
+
+                const riskFactors = rawRiskFactors.filter((m: any) => Math.abs(mapImpactToPercent(m.impact)) > 0);
+                
+                if (riskFactors.length > 0) {
+                    doc.setFontSize(11); doc.setFont('helvetica', 'bold');
+                    doc.text('Key Risk Factors Identified', 14, nextY);
+
+                    const factorsTable = riskFactors.map((m: any) => {
+                        const val = mapImpactToPercent(m.impact);
+                        return [m.name, val > 0 ? `+${val}%` : `${val}%`];
+                    });
+
+                    autoTable(doc, {
+                        startY: nextY + 3,
+                        head: [['Reported Symptom / Factor', 'Clinical Impact']],
+                        body: factorsTable,
+                        theme: 'plain',
+                        styles: { lineColor: [200, 200, 200], lineWidth: 0.1, fontSize: 9 },
+                        headStyles: { fillColor: [245, 245, 245], textColor: [0, 0, 0], fontStyle: 'bold' }
+                    });
+                    nextY = (doc as any).lastAutoTable.finalY + 15;
+                } else {
+                    nextY += 5;
+                }
+
+                // Extract Timeline Data specifically for this cycle
+                let timelineData: Record<string, { flow?: string, spotting?: boolean, symptoms: string[] }> = {};
+
+                (cycle.periodDays || []).forEach((d: string) => {
+                    if (!timelineData[d]) timelineData[d] = { symptoms: [] };
+                    if (!timelineData[d].flow) timelineData[d].flow = 'period';
                 });
-            }
+
+                (cycle.spottingDays || []).forEach((d: string) => {
+                    if (!timelineData[d]) timelineData[d] = { symptoms: [] };
+                    timelineData[d].spotting = true;
+                });
+
+                if (cycle.days) {
+                    Object.entries(cycle.days).forEach(([d, info]: [string, any]) => {
+                        if (!timelineData[d]) timelineData[d] = { symptoms: [] };
+                        if (info.flow) timelineData[d].flow = info.flow;
+                        if (info.symptoms && Array.isArray(info.symptoms)) {
+                            timelineData[d].symptoms = [...new Set([...timelineData[d].symptoms, ...info.symptoms])];
+                        }
+                    });
+                }
+
+                const sortedDates = Object.keys(timelineData).sort((a, b) => b.localeCompare(a));
+
+                const tableRows = sortedDates.map(d => {
+                    const day = timelineData[d];
+                    let flowType = 'No Bleeding';
+
+                    if (day.flow && day.flow !== 'none') {
+                        if (day.flow === 'period') flowType = 'Period (Unspecified)';
+                        else flowType = day.flow.charAt(0).toUpperCase() + day.flow.slice(1) + ' Flow';
+                    } else if (day.spotting) {
+                        flowType = 'Spotting';
+                    }
+
+                    const symptomStr = day.symptoms.length > 0 ? day.symptoms.join(', ') : '-';
+                    return [d, flowType, symptomStr];
+                });
+
+                if (tableRows.length > 0) {
+                    if (nextY > pageHeight - 40) { doc.addPage(); nextY = 20; }
+
+                    doc.setFontSize(11); doc.setTextColor(0); doc.setFont('helvetica', 'bold');
+                    doc.text('Daily Clinical Log', 14, nextY);
+
+                    autoTable(doc, {
+                        startY: nextY + 3,
+                        head: [['Date', 'Bleeding / Flow', 'Reported Symptoms']],
+                        body: tableRows,
+                        theme: 'plain',
+                        styles: { lineColor: [200, 200, 200], lineWidth: 0.1, fontSize: 9 },
+                        headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold' }
+                    });
+                    nextY = (doc as any).lastAutoTable.finalY + 20;
+                } else {
+                    doc.setFontSize(10); doc.setFont('helvetica', 'italic'); doc.setTextColor(150);
+                    doc.text('No symptom or bleeding data recorded for this cycle.', 14, nextY);
+                    nextY += 20;
+                }
+            });
 
             doc.save(`EndoXAI_Report_${userName}_${new Date().toISOString().split('T')[0]}.pdf`);
         } catch (err) {
@@ -120,61 +276,133 @@ const Insights: React.FC = () => {
                 </div>
 
                 <div className="insights-scroll-area">
-                    <div className="premium-card risk-hero">
-                        <div className="gauge-section">
-                            <div className="svg-container">
-                                <svg width="130" height="130" viewBox="0 0 130 130">
-                                    <circle className="gauge-bg" cx="65" cy="65" r={radius} />
-                                    <circle
-                                        className="gauge-progress"
-                                        cx="65" cy="65" r={radius}
-                                        strokeDasharray={circumference}
-                                        strokeDashoffset={strokeDashoffset}
-                                        transform="rotate(-90 65 65)"
-                                    />
-                                </svg>
-                                <div className="gauge-center">
-                                    <span className="gauge-percent">{Math.round(score)}%</span>
-                                    <span className="gauge-label">PROB.</span>
-                                </div>
-                            </div>
-                            <div className="risk-badge-info">
-                                <div className={`risk-level-banner ${riskLevel.toLowerCase()}`}>
-                                    {riskLevel} Risk
-                                </div>
-                                <h3 className="risk-hero-title">Endo Risk Assessment</h3>
-                                <p className="risk-hero-subtitle">
-                                    Based on your last {timeRange} of data
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {((currentCycle?.shapMarkers?.length || 0) > 0) && (
-                        <div className="premium-card">
-                            <div className="xai-lite-section" style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}>
-                                <h5 className="xai-title">FACTORS INCREASING RISK</h5>
-                                <div className="shap-list">
-                                    {(currentCycle.shapMarkers as any[]).slice(0, 5).map((m, i) => (
-                                        <div key={i} className="shap-item">
-                                            <div className="shap-label-row">
-                                                <span className="symptom-name">{m.name}</span>
-                                                <span className={`symptom-impact ${m.impact > 0 ? 'impact-txt-pos' : 'impact-txt-neg'}`}>
-                                                    {m.impact > 0 ? '+' : ''}{m.impact.toFixed(1)}
-                                                </span>
-                                            </div>
-                                            <div className="impact-bar-track">
-                                                <div
-                                                    className={`impact-bar-fill ${m.impact > 0 ? 'impact-pos' : 'impact-neg'}`}
-                                                    style={{ width: `${Math.min(Math.abs(m.impact) * 20, 100)}%` }}
-                                                />
-                                            </div>
+                    {timeRange === '1M' ? (
+                        <>
+                            <div className="premium-card risk-hero">
+                                <div className="gauge-section">
+                                    <div className="svg-container">
+                                        <svg width="130" height="130" viewBox="0 0 130 130">
+                                            <circle className="gauge-bg" cx="65" cy="65" r={radius} />
+                                            <circle
+                                                className="gauge-progress"
+                                                cx="65" cy="65" r={radius}
+                                                strokeDasharray={circumference}
+                                                strokeDashoffset={strokeDashoffset}
+                                                transform="rotate(-90 65 65)"
+                                            />
+                                        </svg>
+                                        <div className="gauge-center">
+                                            <span className="gauge-percent">{Math.round(score)}%</span>
+                                            <span className="gauge-label">PROB.</span>
                                         </div>
-                                    ))}
+                                    </div>
+                                    <div className="risk-badge-info">
+                                        <div className={`risk-level-banner ${riskLevel.toLowerCase()}`}>
+                                            {riskLevel} Risk
+                                        </div>
+                                        <h3 className="risk-hero-title">Endo Risk Assessment</h3>
+                                        <p className="risk-hero-subtitle">
+                                            Current Cycle Snapshot
+                                        </p>
+                                    </div>
                                 </div>
-                                <p className="xai-footer">Impact values based on AI calculations for this cycle.</p>
                             </div>
-                        </div>
+
+                            {((currentCycle?.shapMarkers?.length || 0) > 0) && (
+                                <div className="premium-card">
+                                    <div className="xai-lite-section" style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}>
+                                        <h5 className="xai-title">FACTORS INCREASING RISK</h5>
+                                        <div className="shap-list">
+                                            {(() => {
+                                                const cScore = Math.round(currentCycle?.endoScore || 0);
+                                                const rFactors = currentCycle?.shapMarkers || [];
+                                                const posSum = rFactors.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
+                                                
+                                                const mapImpactToPercent = (impact: number) => {
+                                                    if (posSum <= 0.0001) return 0;
+                                                    return Math.round((impact / posSum) * cScore);
+                                                };
+
+                                                return rFactors
+                                                    .filter((m: any) => Math.abs(mapImpactToPercent(m.impact)) > 0)
+                                                    .slice(0, 5)
+                                                    .map((m: any, i: number) => {
+                                                        const val = mapImpactToPercent(m.impact);
+                                                        return (
+                                                            <div key={i} className="shap-item">
+                                                                <div className="shap-label-row">
+                                                                    <span className="symptom-name">{m.name}</span>
+                                                                    <span className={`symptom-impact ${val > 0 ? 'impact-txt-pos' : 'impact-txt-neg'}`}>
+                                                                        {val > 0 ? '+' : ''}{val}%
+                                                                    </span>
+                                                                </div>
+                                                                <div className="impact-bar-track">
+                                                                    <div
+                                                                        className={`impact-bar-fill ${val > 0 ? 'impact-pos' : 'impact-neg'}`}
+                                                                        style={{ width: `${Math.min(Math.abs(val) * 2, 100)}%` }}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    });
+                                            })()}
+                                        </div>
+                                        <p className="xai-footer">Impact values based on SHAP (SHapley Additive exPlanations) AI calculations.</p>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <>
+                            <div className="premium-card chart-card">
+                                <h3 className="chart-title">Risk Trend Analysis</h3>
+                                <div className="chart-container">
+                                    <ResponsiveContainer width="100%" height={220}>
+                                        <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                            <defs>
+                                                <linearGradient id="colorRisk" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="5%" stopColor="#41295a" stopOpacity={0.8}/>
+                                                    <stop offset="95%" stopColor="#41295a" stopOpacity={0}/>
+                                                </linearGradient>
+                                            </defs>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
+                                            <XAxis dataKey="date" fontSize={10} axisLine={false} tickLine={false} />
+                                            <YAxis domain={[0, 100]} fontSize={10} axisLine={false} tickLine={false} />
+                                            <Tooltip 
+                                                contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                            />
+                                            <Area 
+                                                type="monotone" 
+                                                dataKey="risk" 
+                                                name="Risk %"
+                                                stroke="#41295a" 
+                                                fillOpacity={1} 
+                                                fill="url(#colorRisk)" 
+                                                strokeWidth={3}
+                                            />
+                                        </AreaChart>
+                                    </ResponsiveContainer>
+                                </div>
+                                <p className="chart-desc">Historical data analysis for the selected period.</p>
+                            </div>
+
+                            <div className="premium-card chart-card">
+                                <h3 className="chart-title">Cycle Consistency</h3>
+                                <div className="chart-container">
+                                    <ResponsiveContainer width="100%" height={200}>
+                                        <LineChart data={chartData}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
+                                            <XAxis dataKey="date" fontSize={10} axisLine={false} tickLine={false} />
+                                            <YAxis fontSize={10} axisLine={false} tickLine={false} />
+                                            <Tooltip contentStyle={{ borderRadius: '12px', border: 'none' }} />
+                                            <Legend wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
+                                            <Line type="monotone" dataKey="cycle" name="Cycle Length" stroke="#4a148c" strokeWidth={2} dot={{ r: 4 }} />
+                                            <Line type="monotone" dataKey="period" name="Period Day" stroke="#ec407a" strokeWidth={2} dot={{ r: 4 }} />
+                                        </LineChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        </>
                     )}
 
                     <div className="stats-grid-row">
@@ -203,7 +431,7 @@ const Insights: React.FC = () => {
 
                     <div className="premium-card advisory-card">
                         <div className="advisory-title">
-                            <IonIcon icon={medkitOutline}/>
+                            <IonIcon icon={medkitOutline} />
                             <h4>What does this mean? </h4>
                         </div>
                         <p className="advisory-text">

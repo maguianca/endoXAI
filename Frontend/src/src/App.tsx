@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Redirect, Route, Switch } from 'react-router-dom';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import {
     IonApp, IonRouterOutlet, IonTabs, IonTabBar, IonTabButton,
     IonIcon, IonLabel, setupIonicReact
@@ -37,6 +38,38 @@ setupIonicReact();
 
 const AppRoutes: React.FC = () => {
     const { isLoggedIn } = useAuth();
+
+    useEffect(() => {
+        const setupNotifications = async () => {
+            if (!isLoggedIn) return;
+            try {
+                // Request push permissions from user
+                const permStatus = await LocalNotifications.requestPermissions();
+                if (permStatus.display === 'granted') {
+                    // Schedule daily at 12:00
+                    await LocalNotifications.schedule({
+                        notifications: [
+                            {
+                                title: 'EndoXAI Reminder',
+                                body: '🌸 Log your symptoms to help EndoXAI score stay accurate!',
+                                id: 1,
+                                schedule: {
+                                    on: { hour: 12, minute: 0 },
+                                    repeats: true,
+                                },
+                                smallIcon: 'ic_stat_onesignal_default', // standard fallback icon
+                            }
+                        ]
+                    });
+                    console.log('Daily symptom reminder scheduled for 12:00 PM.');
+                }
+            } catch (e) {
+                console.error('Local notifications setup failed:', e);
+            }
+        };
+
+        setupNotifications();
+    }, [isLoggedIn]);
 
     return (
         <IonReactRouter>

@@ -11,6 +11,7 @@ interface CycleState {
     flowMap: Record<string, string | null>;
     daysData: Record<string, DayData>;
     cycleLength: number;
+    periodDuration: number;
     status: 'idle' | 'loading' | 'success' | 'error';
     lastFetchedAt: number | null;
 
@@ -60,6 +61,7 @@ export const useCycleStore = create<CycleState>()(
                 flowMap: {},
                 daysData: {},
                 cycleLength: 28,
+                periodDuration: 5,
                 status: 'idle',
                 lastFetchedAt: null,
 
@@ -87,6 +89,7 @@ export const useCycleStore = create<CycleState>()(
                             state.flowMap = buildFlowMap(current, history);
                             state.daysData = buildDaysData(current, history);
                             state.cycleLength = historyRes.avgCycleLength || 28;
+                            state.periodDuration = historyRes.avgPeriodDuration || 5;
                         });
 
                     } catch {
@@ -114,7 +117,7 @@ export const useCycleStore = create<CycleState>()(
             })),
             { 
                 name: 'endotrack-cycle', 
-                partialize: (s) => ({ flowMap: s.flowMap, daysData: s.daysData, cycleLength: s.cycleLength }) 
+                partialize: (s) => ({ flowMap: s.flowMap, daysData: s.daysData, cycleLength: s.cycleLength, periodDuration: s.periodDuration }) 
             }
         )
     )

@@ -393,3 +393,50 @@
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* ─── Trend Charts ─── */
+.chart-card {
+    padding: 20px 16px;
+    background: #fff;
+}
+
+.chart-title {
+    font-family: var(--font-heading);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0 0 16px 8px;
+}
+
+.chart-container {
+    width: 100%;
+    margin: 0 auto;
+}
+
+.chart-desc {
+    margin-top: 12px;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-align: center;
+    font-style: italic;
+}
+
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+    stroke: #f0f0f0;
+}
+
+.recharts-default-tooltip {
+    border-radius: 12px !important;
+    border: none !important;
+    box-shadow: 0 4px 16px rgba(45, 27, 105, 0.12) !important;
+    padding: 10px !important;
+}
+
+.recharts-tooltip-label {
+    font-weight: 700 !important;
+    color: var(--plum) !important;
+    margin-bottom: 4px !important;
+}
+

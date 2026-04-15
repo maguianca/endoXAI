@@ -299,11 +299,11 @@ def log_day(token_uid):
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
 
-        # Removing future date restriction temporarily so you can test > 14 days simulations!
-        # safe_today_dt = datetime.datetime.utcnow() + datetime.timedelta(days=1)
-        # safe_today_str = safe_today_dt.strftime('%Y-%m-%d')
-        # if date_str > safe_today_str:
-        #    return jsonify({'error': 'Cannot log a future date'}), 400
+        # Reject future dates (allowing +1 day for timezone tolerance)
+        safe_today_dt = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        safe_today_str = safe_today_dt.strftime('%Y-%m-%d')
+        if date_str > safe_today_str:
+            return jsonify({'error': 'Cannot log a future date'}), 400
 
         err = _assert_owns(token_uid, uid)
         if err:
@@ -372,6 +372,8 @@ def log_day(token_uid):
                                 'endoScore': None,
                                 'riskLevel': None,
                             }, merge=True)
+
+                            _update_prediction(uid, new_cycle_ref.get())
 
                             return jsonify({
                                 'message': 'New PAST historical cycle logged',
@@ -550,7 +552,7 @@ def log_symptoms(token_uid):
                 'endoScore': None,
                 'riskLevel': None,
             })
-            _update_prediction(uid)
+            _update_prediction(uid, new_cycle_ref.get())
             return jsonify({'message': 'New cycle created with symptoms', 'cycleId': f'cycle_{date_str}'}), 201
 
         # Or update existing cycle (historical or current)
