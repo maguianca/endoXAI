@@ -161,7 +161,9 @@ const Insights: React.FC = () => {
                 } else {
                     doc.text(`Endometriosis Risk Score: Not calculated yet`, 14, nextY);
                 }
-                // Risk Factors (SHAP) mapped proportionally to absolute Risk Score
+                nextY += 10; // Add space after score
+
+                // Risk Factors (SHAP)
                 const totalRiskScore = Math.round(cycle.endoScore || 0);
                 const rawRiskFactors = cycle.shapMarkers || [];
                 const positiveLogOddsSum = rawRiskFactors.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
@@ -337,7 +339,7 @@ const Insights: React.FC = () => {
                                     );
                                 }
 
-                                if (sMarkers.length > 0) {
+                                if (sMarkers && sMarkers.length > 0) {
                                     return (
                                         <div className="premium-card">
                                             <div className="xai-lite-section" style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}>

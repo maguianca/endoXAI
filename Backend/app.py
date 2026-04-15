@@ -794,11 +794,17 @@ def _update_prediction(uid, cycle_doc=None):
         return None
 
     try:
-        # Folosim ciclul primit cadou (de ex. cel istoric) sau căutăm cel curent
-        target_doc = cycle_doc if cycle_doc else _get_current_cycle(uid)
+        # Re-fetch document if a snapshot was passed to avoid stale data from async calls
+        if cycle_doc:
+            target_doc = cycle_doc.reference.get()
+        else:
+            target_doc = _get_current_cycle(uid)
         
-        if not target_doc:
+        if not target_doc or not target_doc.exists:
             return None
+
+        # Set status to pending immediately in DB so frontend shows loader
+        target_doc.reference.update({'xaiStatus': 'pending'})
 
         cycle_data = target_doc.to_dict()
         days = cycle_data.get('days', {})
