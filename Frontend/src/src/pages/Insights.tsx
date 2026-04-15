@@ -33,6 +33,12 @@ const Insights: React.FC = () => {
     const [timeRange, setTimeRange] = useState('1M');
     const [exporting, setExporting] = useState(false);
 
+    useEffect(() => {
+        if (uid) {
+            fetchAll(uid, true); // Force refresh to get latest AI scores
+        }
+    }, [uid, fetchAll, timeRange]);
+
     // Re-fetch data every time the page is opened
     useIonViewWillEnter(() => {
         if (uid) fetchAll(uid, true);
@@ -308,49 +314,75 @@ const Insights: React.FC = () => {
                                 </div>
                             </div>
 
-                            {((currentCycle?.shapMarkers?.length || 0) > 0) && (
-                                <div className="premium-card">
-                                    <div className="xai-lite-section" style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}>
-                                        <h5 className="xai-title">FACTORS INCREASING RISK</h5>
-                                        <div className="shap-list">
-                                            {(() => {
-                                                const cScore = Math.round(currentCycle?.endoScore || 0);
-                                                const rFactors = currentCycle?.shapMarkers || [];
-                                                const posSum = rFactors.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
-                                                
-                                                const mapImpactToPercent = (impact: number) => {
-                                                    if (posSum <= 0.0001) return 0;
-                                                    return Math.round((impact / posSum) * cScore);
-                                                };
+                            {(() => {
+                                const xStatus = currentCycle?.xaiStatus || 'ready';
+                                const sMarkers = currentCycle?.shapMarkers || [];
 
-                                                return rFactors
-                                                    .filter((m: any) => Math.abs(mapImpactToPercent(m.impact)) > 0)
-                                                    .slice(0, 5)
-                                                    .map((m: any, i: number) => {
-                                                        const val = mapImpactToPercent(m.impact);
-                                                        return (
-                                                            <div key={i} className="shap-item">
-                                                                <div className="shap-label-row">
-                                                                    <span className="symptom-name">{m.name}</span>
-                                                                    <span className={`symptom-impact ${val > 0 ? 'impact-txt-pos' : 'impact-txt-neg'}`}>
-                                                                        {val > 0 ? '+' : ''}{val}%
-                                                                    </span>
-                                                                </div>
-                                                                <div className="impact-bar-track">
-                                                                    <div
-                                                                        className={`impact-bar-fill ${val > 0 ? 'impact-pos' : 'impact-neg'}`}
-                                                                        style={{ width: `${Math.min(Math.abs(val) * 2, 100)}%` }}
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    });
-                                            })()}
+                                if (xStatus === 'pending') {
+                                    return (
+                                        <div className="premium-card xai-status-card pending">
+                                            <div className="xai-status-flex">
+                                                <div className="pulse-loader"></div>
+                                                <p>AI is analyzing your patterns... Refreshing shortly.</p>
+                                            </div>
                                         </div>
-                                        <p className="xai-footer">Impact values based on SHAP (SHapley Additive exPlanations) AI calculations.</p>
-                                    </div>
-                                </div>
-                            )}
+                                    );
+                                }
+
+                                if (xStatus === 'error') {
+                                    return (
+                                        <div className="premium-card xai-status-card error">
+                                            <p>⚠️ Deep Analysis temporarily unavailable. Please try logging symptoms again.</p>
+                                        </div>
+                                    );
+                                }
+
+                                if (sMarkers.length > 0) {
+                                    return (
+                                        <div className="premium-card">
+                                            <div className="xai-lite-section" style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}>
+                                                <h5 className="xai-title">FACTORS INCREASING RISK</h5>
+                                                <div className="shap-list">
+                                                    {(() => {
+                                                        const cScore = Math.round(currentCycle?.endoScore || 0);
+                                                        const posSum = sMarkers.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
+                                                        
+                                                        const mapImpactToPercent = (impact: number) => {
+                                                            if (posSum <= 0.0001) return 0;
+                                                            return Math.round((impact / posSum) * cScore);
+                                                        };
+
+                                                        return sMarkers
+                                                            .filter((m: any) => Math.abs(mapImpactToPercent(m.impact)) > 0)
+                                                            .slice(0, 5)
+                                                            .map((m: any, i: number) => {
+                                                                const val = mapImpactToPercent(m.impact);
+                                                                return (
+                                                                    <div key={i} className="shap-item">
+                                                                        <div className="shap-label-row">
+                                                                            <span className="symptom-name">{m.name}</span>
+                                                                            <span className={`symptom-impact ${val > 0 ? 'impact-txt-pos' : 'impact-txt-neg'}`}>
+                                                                                {val > 0 ? '+' : ''}{val}%
+                                                                            </span>
+                                                                        </div>
+                                                                        <div className="impact-bar-track">
+                                                                            <div
+                                                                                className={`impact-bar-fill ${val > 0 ? 'impact-pos' : 'impact-neg'}`}
+                                                                                style={{ width: `${Math.min(Math.abs(val) * 2, 100)}%` }}
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            });
+                                                    })()}
+                                                </div>
+                                                <p className="xai-footer">Impact values based on SHAP (SHapley Additive exPlanations) AI calculations.</p>
+                                            </div>
+                                        </div>
+                                    );
+                                }
+                                return null;
+                            })()}
                         </>
                     ) : (
                         <>
@@ -397,7 +429,7 @@ const Insights: React.FC = () => {
                                             <Tooltip contentStyle={{ borderRadius: '12px', border: 'none' }} />
                                             <Legend wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }} />
                                             <Line type="monotone" dataKey="cycle" name="Cycle Length" stroke="#4a148c" strokeWidth={2} dot={{ r: 4 }} />
-                                            <Line type="monotone" dataKey="period" name="Period Day" stroke="#ec407a" strokeWidth={2} dot={{ r: 4 }} />
+                                            <Line type="monotone" dataKey="period" name="Period Days" stroke="#ec407a" strokeWidth={2} dot={{ r: 4 }} />
                                         </LineChart>
                                     </ResponsiveContainer>
                                 </div>

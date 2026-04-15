@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { IonPage, IonContent, IonIcon } from '@ionic/react';
-import { 
-    chevronDownOutline, 
-    chevronUpOutline, 
-    checkmarkOutline, 
+import {
+    chevronDownOutline,
+    chevronUpOutline,
+    checkmarkOutline,
     chevronBackOutline,
     waterOutline,
     bandageOutline,
@@ -112,6 +112,7 @@ const LogSymptoms: React.FC = () => {
     const { uid } = useAuth();
     const fetchAll = useCycleStore(s => s.fetchAll);
     const logDay = useCycleStore(s => s.logDay);
+    const daysData = useCycleStore(s => s.daysData);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sheetFlow, setSheetFlow] = useState<string | null>(null);
     const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['period_pain']));
@@ -126,23 +127,17 @@ const LogSymptoms: React.FC = () => {
 
     const isPast = dateStr < todayLocalISO();
 
-    const loadSymptoms = useCallback(async () => {
-        if (!uid) return;
-        try {
-            const data = await api.getCurrentCycle(uid);
-            if (data.hasCycle && data.days && data.days[dateStr]) {
-                const dayData = data.days[dateStr];
-                if (dayData.symptoms && Array.isArray(dayData.symptoms)) {
-                    setSelected(new Set(dayData.symptoms));
-                }
-                if (dayData.flow) {
-                    setSheetFlow(dayData.flow);
-                }
+    const loadSymptoms = useCallback(() => {
+        const dayData = daysData[dateStr];
+        if (dayData) {
+            if (dayData.symptoms && Array.isArray(dayData.symptoms)) {
+                setSelected(new Set(dayData.symptoms));
             }
-        } catch (err) {
-            console.error('Failed to load symptoms:', err);
+            if (dayData.flow) {
+                setSheetFlow(dayData.flow);
+            }
         }
-    }, [uid, dateStr]);
+    }, [daysData, dateStr]);
 
     useEffect(() => { loadSymptoms(); }, [loadSymptoms]);
 
@@ -168,14 +163,14 @@ const LogSymptoms: React.FC = () => {
         if (!uid) return;
         setSaving(true);
         try {
-            await logDay(uid, dateStr, { 
+            await logDay(uid, dateStr, {
                 flow: sheetFlow,
                 symptoms: Array.from(selected)
             });
             await fetchAll(uid, true);
-            history.goBack();
+            history.push('/calendar');
         } catch (err) {
-            console.error('Save error:', err); alert('EROARE NOUA: ' + (err.message || err)); 
+            console.error('Save error:', err); alert('EROARE NOUA: ' + (err.message || err));
         } finally {
             setSaving(false);
         }
@@ -194,7 +189,7 @@ const LogSymptoms: React.FC = () => {
             </div>
 
             <IonContent className="log-page-bg" scrollY={true}>
-                
+
                 {/* ── Date Section ── */}
                 <div className="log-date-card">
                     <div className="log-date-info">
@@ -207,7 +202,7 @@ const LogSymptoms: React.FC = () => {
                 {/* ── Blood Flow Section ── */}
                 <div className="log-accordion-card log-flow-card" style={{ paddingBottom: '16px' }}>
                     <div className="log-acc-header" style={{ cursor: 'default' }}>
-                        <div className="log-acc-icon"><IonIcon icon={waterOutline} style={{ color: '#ff4b72' }}/></div>
+                        <div className="log-acc-icon"><IonIcon icon={waterOutline} style={{ color: '#ff4b72' }} /></div>
                         <div className="log-acc-title">Menstrual Flow</div>
                     </div>
                     <div className="log-flow-row">
@@ -241,14 +236,14 @@ const LogSymptoms: React.FC = () => {
                                 </div>
                                 <IonIcon icon={isExp ? chevronUpOutline : chevronDownOutline} className="log-acc-chevron" />
                             </button>
-                            
+
                             {isExp && (
                                 <div className="log-acc-content">
                                     {cat.symptoms.map(s => {
                                         const active = selected.has(s);
                                         return (
-                                            <button 
-                                                key={s} 
+                                            <button
+                                                key={s}
                                                 className={`log-symp-row ${active ? 'log-symp-row--active' : ''}`}
                                                 onClick={() => toggleSymptom(s)}
                                             >

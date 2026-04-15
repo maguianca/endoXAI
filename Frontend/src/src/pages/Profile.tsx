@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { IonPage, IonContent, IonIcon } from '@ionic/react';
+import { IonPage, IonContent, IonIcon, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton } from '@ionic/react';
 import { 
     personOutline, 
     analyticsOutline, 
     notificationsOutline, 
     lockClosedOutline, 
     logOutOutline,
-    chevronForwardOutline
+    chevronForwardOutline,
+    closeOutline
 } from 'ionicons/icons';
 import { useHistory } from 'react-router-dom';
 import { useAuth } from '../useAuth';
@@ -33,6 +34,7 @@ const Profile: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [showPrivacy, setShowPrivacy] = useState(false);
 
 
     useEffect(() => {
@@ -205,7 +207,7 @@ const Profile: React.FC = () => {
                                 <span className="slider"></span>
                             </label>
                         </div>
-                        <div className="profile-menu-item" onClick={() => {}}>
+                        <div className="profile-menu-item" onClick={() => setShowPrivacy(true)}>
                             <div className="menu-icon-box" style={{ background: 'rgba(212, 160, 23, 0.08)', color: '#D4A017' }}>
                                 <IonIcon icon={lockClosedOutline} />
                             </div>
@@ -216,6 +218,39 @@ const Profile: React.FC = () => {
                             <IonIcon icon={chevronForwardOutline} className="menu-arrow" />
                         </div>
                     </div>
+
+                    <IonModal isOpen={showPrivacy} onDidDismiss={() => setShowPrivacy(false)} className="privacy-modal">
+                        <IonHeader>
+                            <IonToolbar>
+                                <IonTitle>Privacy & Security</IonTitle>
+                                <IonButtons slot="end">
+                                    <IonButton onClick={() => setShowPrivacy(false)}>
+                                        <IonIcon icon={closeOutline} />
+                                    </IonButton>
+                                </IonButtons>
+                            </IonToolbar>
+                        </IonHeader>
+                        <IonContent className="ion-padding privacy-content-modal">
+                            <div className="privacy-info-stack">
+                                <div className="p-info-item">
+                                    <h4 className="p-info-title">Secure Authentication</h4>
+                                    <p className="p-info-text">We use Google Firebase Auth to ensure your password and account data are protected by modern encryption standards (SSL/TLS).</p>
+                                </div>
+                                <div className="p-info-item">
+                                    <h4 className="p-info-title">Private AI Processing</h4>
+                                    <p className="p-info-text">Medical data is processed on a private server using our CatBoost model. This data is not shared with any third parties.</p>
+                                </div>
+                                <div className="p-info-item">
+                                    <h4 className="p-info-title">XAI Transparency</h4>
+                                    <p className="p-info-text">We use SHAP (SHapley Additive exPlanations) values to ensure full transparency of your risk score without compromising raw data confidentiality.</p>
+                                </div>
+                                <div className="p-info-item">
+                                    <h4 className="p-info-title">Data Control</h4>
+                                    <p className="p-info-text">You are the sole owner of your data. You can update or monitor your cycle history at any time through the Insights and Calendar screens.</p>
+                                </div>
+                            </div>
+                        </IonContent>
+                    </IonModal>
 
                     {/* Action Section */}
                     <button className="profile-logout-btn" onClick={handleLogout}>

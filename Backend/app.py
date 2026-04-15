@@ -9,9 +9,12 @@ import numpy as np
 import shap 
 from catboost import CatBoostClassifier
 from functools import wraps
+import logging
+import threading
 from dotenv import load_dotenv
-import pandas as pd
 load_dotenv()
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 app = Flask(__name__)
 CORS(app)
 
@@ -82,7 +85,7 @@ try:
     else:
         print(f"⚠️ {MODEL_PATH} nu există")
 except Exception as e:
-    print(f"❌ Eroare la încărcare: {e}")
+    print(f"Eroare la încărcare: {e}")
 
 
 def require_auth(f):
@@ -157,7 +160,8 @@ def create_profile(token_uid):
         }), 201
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Create profile error: {e}", exc_info=True)
+        return jsonify({'error': 'Internal server error'}), 500
 
 
 @app.route('/api/verify-token', methods=['POST'])
@@ -182,7 +186,8 @@ def verify_token(token_uid):
         }), 200
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Verify token error: {e}", exc_info=True)
+        return jsonify({'error': 'Internal server error'}), 500
 
 
 @app.route('/api/user/<uid>', methods=['GET', 'PUT'])
@@ -203,7 +208,8 @@ def user_profile(uid, token_uid):
             else:
                 return jsonify({'error': 'User not found'}), 404
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            logger.error(f"Get user profile error: {e}", exc_info=True)
+            return jsonify({'error': 'Internal server error'}), 500
 
     elif request.method == 'PUT':
         try:
@@ -234,7 +240,8 @@ def user_profile(uid, token_uid):
             }), 200
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            logger.error(f"Update user profile error: {e}", exc_info=True)
+            return jsonify({'error': 'Internal server error'}), 500
 
                                  
 NEW_CYCLE_GAP_DAYS = 14
@@ -253,15 +260,40 @@ def _get_current_cycle(uid):
 def _get_cycle_for_date(uid, date_str):
     """
     Find the physical cycle document that should contain this date.
-    Returns the most recent cycle that started BEFORE or ON date_str.
+    Uses bi-directional logic: checks for cycles starting before OR slightly after.
     """
     cycles_ref = db.collection('users').document(uid).collection('cycles')
-    # Use where filter to find candidates
-    results = cycles_ref.where('startDate', '<=', date_str)\
-                       .order_by('startDate', direction=firestore.Query.DESCENDING)\
-                       .limit(1).get()
-    if results:
-        return results[0]
+    
+    # 1. Search for the closest cycle that started BEFORE or ON this date
+    preceding = cycles_ref.where('startDate', '<=', date_str)\
+                          .order_by('startDate', direction=firestore.Query.DESCENDING)\
+                          .limit(1).get()
+    
+    # 2. Search for the closest cycle that started AFTER this date
+    following = cycles_ref.where('startDate', '>', date_str)\
+                          .order_by('startDate', direction=firestore.Query.ASCENDING)\
+                          .limit(1).get()
+    
+    new_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
+    p_match = preceding[0] if preceding else None
+    f_match = following[0] if following else None
+
+    # Priority 1: If date is inside a preceding cycle range (or within gap)
+    if p_match:
+        p_data = p_match.to_dict()
+        p_end_str = p_data.get('endDate') or p_data['startDate']
+        p_end_dt = datetime.datetime.strptime(p_end_str, '%Y-%m-%d')
+        # If date is actually after the start, check if it's close to the end
+        if (new_dt - p_end_dt).days <= NEW_CYCLE_GAP_DAYS:
+            return p_match
+
+    # Priority 2: If date is BEFORE a following cycle, check if it's within gap
+    if f_match:
+        f_data = f_match.to_dict()
+        f_start_dt = datetime.datetime.strptime(f_data['startDate'], '%Y-%m-%d')
+        if (f_start_dt - new_dt).days <= NEW_CYCLE_GAP_DAYS:
+            return f_match
+
     return None
 
 
@@ -373,7 +405,7 @@ def log_day(token_uid):
                                 'riskLevel': None,
                             }, merge=True)
 
-                            _update_prediction(uid, new_cycle_ref.get())
+                            threading.Thread(target=_update_prediction, args=(uid, new_cycle_ref.get())).start()
 
                             return jsonify({
                                 'message': 'New PAST historical cycle logged',
@@ -422,19 +454,20 @@ def log_day(token_uid):
                 if date_str not in period_days:
                     update_data['periodDays'] = firestore.ArrayUnion([date_str])
 
-                current_end = cycle_data.get('endDate')
-                if not current_end or date_str > current_end:
-                    update_data['endDate'] = date_str
-                    
+                # DYNAMIC BOUNDARIES: Update start or end if this date expands the cycle
                 current_start = cycle_data.get('startDate')
+                current_end = cycle_data.get('endDate')
+
                 if not current_start or date_str < current_start:
                     update_data['startDate'] = date_str
+                if not current_end or date_str > current_end:
+                    update_data['endDate'] = date_str
 
                 target_cycle.reference.update(update_data)
-                _update_prediction(uid, target_cycle) # Auto-update SPECIFIC TARGET score
+                threading.Thread(target=_update_prediction, args=(uid, target_cycle)).start()
 
                 return jsonify({
-                    'message': 'Day logged (Targeted)',
+                    'message': 'Day logged (Targeted/Merged)',
                     'cycleId': target_cycle.id,
                     'newCycle': False
                 }), 200
@@ -456,7 +489,7 @@ def log_day(token_uid):
                     'riskLevel': None,
                 }, merge=True)
                 # For First Cycle, current will pick it up
-                _update_prediction(uid) # First score
+                threading.Thread(target=_update_prediction, args=(uid,)).start()
 
                 return jsonify({
                     'message': 'First cycle started',
@@ -494,7 +527,7 @@ def log_day(token_uid):
                         update_data['endDate'] = max(ramase)
 
                 target_cycle.reference.update(update_data)
-                _update_prediction(uid, target_cycle) # Auto-update target score
+                threading.Thread(target=_update_prediction, args=(uid, target_cycle)).start()
 
                 return jsonify({
                     'message': 'Day logged into history (Targeted)',
@@ -507,7 +540,8 @@ def log_day(token_uid):
                 }), 400
 
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        logger.error(f"Log day error: {e}", exc_info=True)
+        return jsonify({'error': 'Internal server error'}), 500
 
 
 @app.route('/api/log-symptoms', methods=['POST'])
@@ -552,18 +586,28 @@ def log_symptoms(token_uid):
                 'endoScore': None,
                 'riskLevel': None,
             })
-            _update_prediction(uid, new_cycle_ref.get())
+            threading.Thread(target=_update_prediction, args=(uid, new_cycle_ref.get())).start()
             return jsonify({'message': 'New cycle created with symptoms', 'cycleId': f'cycle_{date_str}'}), 201
 
         # Or update existing cycle (historical or current)
-        target_cycle.reference.update({
+        update_payload = {
             f'days.{date_str}.symptoms': symptoms,
-        })
+        }
+        
+        # Consistent dynamic boundary update even for symptoms
+        cycle_data = target_cycle.to_dict()
+        current_start = cycle_data.get('startDate')
+        current_end = cycle_data.get('endDate')
+        if not current_start or date_str < current_start:
+            update_payload['startDate'] = date_str
+        if not current_end or date_str > current_end:
+            update_payload['endDate'] = date_str
 
-        _update_prediction(uid, target_cycle)
+        target_cycle.reference.update(update_payload)
+        threading.Thread(target=_update_prediction, args=(uid, target_cycle)).start()
 
         return jsonify({
-            'message': 'Symptoms saved into targeted cycle',
+            'message': 'Symptoms saved and merged into cycle',
             'cycleId': target_cycle.id
         }), 200
 
@@ -746,7 +790,7 @@ def health():
 
 def _update_prediction(uid, cycle_doc=None):
     if model is None:
-        print("⚠️ Prediction skipped: Model is None")
+        print("Prediction skipped: Model is None")
         return None
 
     try:
@@ -774,54 +818,61 @@ def _update_prediction(uid, cycle_doc=None):
         probs = model.predict_proba(X)[0]
         risk_score = round(float(probs[1]) * 100, 2)
 
-        # SHAP — exact același flow ca în scriptul tău de analiză
-        shap_data = []
+        # SHAP calculation
+        shap_data = None
+        xai_status = 'pending'
+        
         if explainer is not None:
             try:
                 sv = explainer.shap_values(X)
-                # În scriptul tău sv are shape (1, 36) — array direct, nu listă
-                # sv[0] = vectorul de 36 valori pentru primul (și singurul) sample
-                raw_shap = sv[0]  # shape: (36,)
+                raw_shap = sv[0]
+                temp_shap_data = []
 
                 for idx, symptom_name in enumerate(SYMPTOMS_FEATURES):
-                    is_present = features[idx]  # 0 sau 1
+                    is_present = features[idx]
                     shap_val = float(raw_shap[idx])
 
-                    # Afișează doar simptomele prezente cu impact măsurabil
-                    # Păstrează valorile SHAP native (fără *10)
                     if is_present == 1 and abs(shap_val) > 0.0001:
-                        shap_data.append({
+                        temp_shap_data.append({
                             'name': symptom_name,
                             'impact': round(shap_val, 4),
                             'present': 1
                         })
 
-                # Sortează descrescător după impact absolut
-                shap_data.sort(key=lambda x: abs(x['impact']), reverse=True)
-                print(f"✅ SHAP: {len(shap_data)} markeri activi găsiți")
+                temp_shap_data.sort(key=lambda x: abs(x['impact']), reverse=True)
+                shap_data = temp_shap_data
+                xai_status = 'ready'
+                logger.info(f"✅ SHAP: {len(shap_data)} active markers found")
 
             except Exception as se:
-                print(f"⚠️ SHAP error: {se}")
-                import traceback
-                traceback.print_exc()
+                logger.error(f"⚠️ SHAP calculation failed: {se}", exc_info=True)
+                xai_status = 'error'
+                shap_data = None  # Explicitly None to indicate error, not "no symptoms"
+        else:
+            xai_status = 'unavailable' # Model loaded but explainer missing
 
         # Risk level
-        if risk_score < 50 :
+        if risk_score < 50:
             risk_level = "Low"
         elif risk_score < 80:
             risk_level = "Medium"
         else:
             risk_level = "High"
 
-        print(f"🎯 Score={risk_score}% | Level={risk_level} | "
-              f"Symptoms={len(logged_symptoms)}")
-
         target_doc.reference.update({
             'endoScore': risk_score,
             'riskLevel': risk_level,
             'lastPredictedAt': firestore.SERVER_TIMESTAMP,
             'shapMarkers': shap_data,
+            'xaiStatus': xai_status, # NEW: Explicit XAI status
         })
+
+        return {
+            'score': risk_score,
+            'riskLevel': risk_level,
+            'shapMarkers': shap_data,
+            'xaiStatus': xai_status
+        }
 
         return {
             'score': risk_score,
@@ -848,41 +899,6 @@ def predict_risk(uid, token_uid):
         return jsonify({'error': 'Prediction failed or model not loaded'}), 500
 
     return jsonify(result), 200
-
-
-@app.route('/api/debug/shap-test', methods=['GET'])
-def debug_shap():
-    if model is None or explainer is None:
-        return jsonify({'error': 'Model sau explainer nu e incarcat'}), 500
-    
-    test_symptoms = {
-        "Menstrual pain (Dysmenorrhea)": 1,
-        "Painful cramps during period": 1,
-        "Fatigue / Chronic fatigue": 1,
-        "Pelvic pain": 1,
-        "Anxiety": 1,
-    }
-    features = [test_symptoms.get(s, 0) for s in SYMPTOMS_FEATURES]
-    X = pd.DataFrame([features], columns=SYMPTOMS_FEATURES)
-    
-    try:
-        probs = model.predict_proba(X)[0]
-        sv = explainer.shap_values(X)
-        
-        top_shap = sorted([
-            {'symptom': SYMPTOMS_FEATURES[i], 'shap': round(float(sv[0][i]), 4)}
-            for i in range(len(SYMPTOMS_FEATURES))
-            if features[i] == 1
-        ], key=lambda x: abs(x['shap']), reverse=True)
-        
-        return jsonify({
-            'status': 'ok',
-            'score': round(float(probs[1]) * 100, 2),
-            'shap_shape': str(sv.shape),
-            'shap_values': top_shap
-        })
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=PORT)
