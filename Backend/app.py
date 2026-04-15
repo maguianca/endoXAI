@@ -299,10 +299,11 @@ def log_day(token_uid):
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
 
-        # Reject future dates
-        today_str = datetime.datetime.utcnow().strftime('%Y-%m-%d')
-        if date_str > today_str:
-            return jsonify({'error': 'Cannot log a future date'}), 400
+        # Removing future date restriction temporarily so you can test > 14 days simulations!
+        # safe_today_dt = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        # safe_today_str = safe_today_dt.strftime('%Y-%m-%d')
+        # if date_str > safe_today_str:
+        #    return jsonify({'error': 'Cannot log a future date'}), 400
 
         err = _assert_owns(token_uid, uid)
         if err:

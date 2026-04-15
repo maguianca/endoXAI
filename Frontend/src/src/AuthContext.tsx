@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect } from 'react';
 import { firebaseAuth, onAuthStateChanged, signOut, type User } from './firebase';
 import { api } from './firebaseConfig';
+import { Preferences } from '@capacitor/preferences';
 
 interface AuthContextType {
     isLoggedIn: boolean;
@@ -39,18 +40,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setEmail(user.email);
                 setFirebaseUser(user);
                 
-                // Immediately set cached name to prevent UI flicker
-                const cachedName = localStorage.getItem(`userName_${user.uid}`);
+                // Immediately set cached name natively to prevent UI flicker
+                const { value: cachedName } = await Preferences.get({ key: `userName_${user.uid}` });
                 if (cachedName) {
                     setName(cachedName);
                 }
                 
-                // Fetch real profile name from our backend/Firestore
+                // Unblock React render immediately
+                setLoading(false);
+                
+                // Background fetch real profile name from our backend/Firestore 
                 try {
                     const profile = await api.getUserProfile(user.uid);
                     if (profile.name) {
                         setName(profile.name);
-                        localStorage.setItem(`userName_${user.uid}`, profile.name);
+                        await Preferences.set({ key: `userName_${user.uid}`, value: profile.name });
                     }
                 } catch (err) {
                     console.error('Failed to auto-fetch profile name:', err);
@@ -60,23 +64,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setName(null);
                 setEmail(null);
                 setFirebaseUser(null);
+                setLoading(false);
             }
-            setLoading(false);
         });
         return () => unsubscribe();
     }, []);
 
-    const login = (newUid: string, newName: string, newEmail: string) => {
+    const login = async (newUid: string, newName: string, newEmail: string) => {
         setUid(newUid);
         setName(newName);
         setEmail(newEmail);
-        localStorage.setItem(`userName_${newUid}`, newName);
+        await Preferences.set({ key: `userName_${newUid}`, value: newName });
     };
 
     const logout = async () => {
         await signOut(firebaseAuth);
         if (uid) {
-            localStorage.removeItem(`userName_${uid}`);
+            await Preferences.remove({ key: `userName_${uid}` });
         }
         setUid(null);
         setName(null);

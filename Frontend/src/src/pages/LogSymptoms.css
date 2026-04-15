@@ -251,3 +251,29 @@
 .log-secondary-back ion-icon {
     font-size: 16px;
 }
+.log-flow-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 16px;
+}
+.log-flow-btn {
+    flex: 1;
+    background: #f7f4f1;
+    border-radius: 12px;
+    padding: 12px 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: #8e8b99;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.log-flow-btn--active {
+    background: #fff0f3;
+    border-color: #ffc1d2;
+    color: #ff4b72;
+    font-weight: 700;
+}
+

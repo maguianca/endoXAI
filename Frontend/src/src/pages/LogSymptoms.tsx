@@ -111,7 +111,9 @@ const LogSymptoms: React.FC = () => {
     const location = useLocation();
     const { uid } = useAuth();
     const fetchAll = useCycleStore(s => s.fetchAll);
+    const logDay = useCycleStore(s => s.logDay);
     const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [sheetFlow, setSheetFlow] = useState<string | null>(null);
     const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['period_pain']));
     const [saving, setSaving] = useState(false);
 
@@ -132,6 +134,9 @@ const LogSymptoms: React.FC = () => {
                 const dayData = data.days[dateStr];
                 if (dayData.symptoms && Array.isArray(dayData.symptoms)) {
                     setSelected(new Set(dayData.symptoms));
+                }
+                if (dayData.flow) {
+                    setSheetFlow(dayData.flow);
                 }
             }
         } catch (err) {
@@ -163,11 +168,14 @@ const LogSymptoms: React.FC = () => {
         if (!uid) return;
         setSaving(true);
         try {
-            await api.logSymptoms(uid, dateStr, Array.from(selected));
+            await logDay(uid, dateStr, { 
+                flow: sheetFlow,
+                symptoms: Array.from(selected)
+            });
             await fetchAll(uid, true);
             history.goBack();
         } catch (err) {
-            console.error('Save error:', err);
+            console.error('Save error:', err); alert('EROARE NOUA: ' + (err.message || err)); 
         } finally {
             setSaving(false);
         }
@@ -194,6 +202,28 @@ const LogSymptoms: React.FC = () => {
                         <p>{formatFullDate(dateStr).split(', ')[1]}, {formatFullDate(dateStr).split(', ')[2]}</p>
                     </div>
                     {isPast && <div className="log-date-badge">Past day</div>}
+                </div>
+
+                {/* ── Blood Flow Section ── */}
+                <div className="log-accordion-card log-flow-card" style={{ paddingBottom: '16px' }}>
+                    <div className="log-acc-header" style={{ cursor: 'default' }}>
+                        <div className="log-acc-icon"><IonIcon icon={waterOutline} style={{ color: '#ff4b72' }}/></div>
+                        <div className="log-acc-title">Menstrual Flow</div>
+                    </div>
+                    <div className="log-flow-row">
+                        {['none', 'light', 'medium', 'heavy'].map(f => {
+                            const isActive = (f === 'none' && sheetFlow === null) || sheetFlow === f;
+                            return (
+                                <div
+                                    key={f}
+                                    className={`log-flow-btn ${isActive ? 'log-flow-btn--active' : ''}`}
+                                    onClick={() => setSheetFlow(f === 'none' ? null : f)}
+                                >
+                                    <span className="capitalize">{f}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 {/* ── Categories ── */}
