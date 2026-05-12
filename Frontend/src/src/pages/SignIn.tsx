@@ -73,7 +73,7 @@ const SignIn: React.FC = () => {
 
                     {/* Hero — Logo + Brand */}
                     <div className="auth-hero">
-                        <img src="/Designer.png" alt="endoAI" className="auth-logo-img" />
+                        <img src="/Designer.png" alt="endoXAI" className="auth-logo-img" />
                     </div>
 
                     {/* Card */}

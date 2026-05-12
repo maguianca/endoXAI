@@ -258,42 +258,28 @@ def _get_current_cycle(uid):
 
 
 def _get_cycle_for_date(uid, date_str):
-    """
-    Find the physical cycle document that should contain this date.
-    Uses bi-directional logic: checks for cycles starting before OR slightly after.
-    """
     cycles_ref = db.collection('users').document(uid).collection('cycles')
-    
-    # 1. Search for the closest cycle that started BEFORE or ON this date
     preceding = cycles_ref.where('startDate', '<=', date_str)\
                           .order_by('startDate', direction=firestore.Query.DESCENDING)\
                           .limit(1).get()
-    
-    # 2. Search for the closest cycle that started AFTER this date
+
     following = cycles_ref.where('startDate', '>', date_str)\
                           .order_by('startDate', direction=firestore.Query.ASCENDING)\
                           .limit(1).get()
-    
     new_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
     p_match = preceding[0] if preceding else None
     f_match = following[0] if following else None
-
-    # Priority 1: If date is inside a preceding cycle range (or within gap)
     if p_match:
         p_data = p_match.to_dict()
         p_end_str = p_data.get('endDate') or p_data['startDate']
         p_end_dt = datetime.datetime.strptime(p_end_str, '%Y-%m-%d')
-        # If date is actually after the start, check if it's close to the end
         if (new_dt - p_end_dt).days <= NEW_CYCLE_GAP_DAYS:
             return p_match
-
-    # Priority 2: If date is BEFORE a following cycle, check if it's within gap
     if f_match:
         f_data = f_match.to_dict()
         f_start_dt = datetime.datetime.strptime(f_data['startDate'], '%Y-%m-%d')
         if (f_start_dt - new_dt).days <= NEW_CYCLE_GAP_DAYS:
             return f_match
-
     return None
 
 
@@ -369,9 +355,6 @@ def log_day(token_uid):
                     last_dt = datetime.datetime.strptime(last_period, '%Y-%m-%d')
                     new_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
                     gap = abs((new_dt - last_dt).days)
-
-                    # Start a new cycle if the gap is too large, 
-                    # UNLESS we are specifically editing the middle of an already known cycle range.
                     if gap > NEW_CYCLE_GAP_DAYS:
                         old_ref = target_cycle.reference
                         old_end = cycle_data.get('endDate') or max(period_days)
@@ -379,17 +362,11 @@ def log_day(token_uid):
                             **cycle_data,
                             'endDate': old_end
                         })
-
-                        # Modificare Inteligentă: Suport nativ pentru introducerea istoricului!
                         old_start_dt = datetime.datetime.strptime(cycle_data['startDate'], '%Y-%m-%d')
                         new_start_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
-                        
                         is_past_logging = new_start_dt < old_start_dt
                         real_cycle_length = abs((new_start_dt - old_start_dt).days)
-
                         if is_past_logging:
-                            # Creăm un document blocat direct în arhivă pentru luna trecută. 
-                            # NU atingem "closed: True" și "cycleLength: -36" la luna viitoare (curentă)!
                             new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                             new_cycle_ref.set({
                                 'startDate': date_str,
@@ -547,26 +524,20 @@ def log_day(token_uid):
 @app.route('/api/log-symptoms', methods=['POST'])
 @require_auth
 def log_symptoms(token_uid):
-    """Save symptoms list for a specific date into the current cycle."""
     try:
         data = request.get_json()
         uid = data.get('uid')
         date_str = data.get('date')
         symptoms = data.get('symptoms', [])
-
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
         err = _assert_owns(token_uid, uid)
         if err: return err
-
         users_ref = db.collection('users')
         user_doc = users_ref.document(uid)
         cycles_ref = user_doc.collection('cycles')
-
         target_cycle = _get_cycle_for_date(uid, date_str)
-
         if not target_cycle:
-            # AUTO-CREATE CYCLE if none exists yet
             new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
             new_cycle_ref.set({
                 'startDate': date_str,
@@ -588,13 +559,9 @@ def log_symptoms(token_uid):
             })
             threading.Thread(target=_update_prediction, args=(uid, new_cycle_ref.get())).start()
             return jsonify({'message': 'New cycle created with symptoms', 'cycleId': f'cycle_{date_str}'}), 201
-
-        # Or update existing cycle (historical or current)
         update_payload = {
             f'days.{date_str}.symptoms': symptoms,
         }
-        
-        # Consistent dynamic boundary update even for symptoms
         cycle_data = target_cycle.to_dict()
         current_start = cycle_data.get('startDate')
         current_end = cycle_data.get('endDate')
@@ -809,22 +776,15 @@ def _update_prediction(uid, cycle_doc=None):
         cycle_data = target_doc.to_dict()
         days = cycle_data.get('days', {})
 
-        # Colectează toate simptomele din ciclu
         logged_symptoms = set()
         for date, info in days.items():
             for s in info.get('symptoms', []):
                 logged_symptoms.add(s)
-
-        # Construiește vectorul de features (exact ordinea din SYMPTOMS_FEATURES)
         features = [1 if s in logged_symptoms else 0 for s in SYMPTOMS_FEATURES]
-        X = pd.DataFrame([features], columns=SYMPTOMS_FEATURES)
-        # Folosim DataFrame ca în scriptul de antrenare, nu numpy array
 
-        # Predicție
+        X = pd.DataFrame([features], columns=SYMPTOMS_FEATURES)
         probs = model.predict_proba(X)[0]
         risk_score = round(float(probs[1]) * 100, 2)
-
-        # SHAP calculation
         shap_data = None
         xai_status = 'pending'
         
@@ -855,9 +815,8 @@ def _update_prediction(uid, cycle_doc=None):
                 xai_status = 'error'
                 shap_data = None  # Explicitly None to indicate error, not "no symptoms"
         else:
-            xai_status = 'unavailable' # Model loaded but explainer missing
+            xai_status = 'unavailable'
 
-        # Risk level
         if risk_score < 50:
             risk_level = "Low"
         elif risk_score < 80:

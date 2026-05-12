@@ -1,0 +1,160 @@
+{
+	"_type": "Project",
+	"_id": "AAAAAAFF0000000000000000",
+	"name": "EndoXAI_UML",
+	"ownedElements": [
+		{
+			"_type": "UMLModel",
+			"_id": "AAAAAAFF0000000000000001",
+			"_parent": { "$ref": "AAAAAAFF0000000000000000" },
+			"name": "EndoXAI",
+			"ownedElements": [
+				{
+					"_type": "UMLActor",
+					"_id": "ACTOR_USER",
+					"name": "User"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_CREATE",
+					"name": "Create Account"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_SIGNIN",
+					"name": "Sign In"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_SYMPTOMS",
+					"name": "Log Symptoms"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_AI",
+					"name": "Trigger AI Prediction"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_FLOW",
+					"name": "Log Menstrual Flow"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_CYCLE",
+					"name": "Detect New Cycle"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_CALENDAR",
+					"name": "View Calendar"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_INSIGHTS",
+					"name": "View Insights"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_PDF",
+					"name": "Export PDF Report"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_PROFILE",
+					"name": "Update Profile"
+				},
+				{
+					"_type": "UMLUseCase",
+					"_id": "UC_NOTIF",
+					"name": "Toggle Notifications"
+				},
+				{
+					"_type": "UMLInclude",
+					"_id": "INC_AI",
+					"source": { "$ref": "UC_SYMPTOMS" },
+					"target": { "$ref": "UC_AI" }
+				},
+				{
+					"_type": "UMLInclude",
+					"_id": "INC_CYCLE",
+					"source": { "$ref": "UC_FLOW" },
+					"target": { "$ref": "UC_CYCLE" }
+				},
+				{
+					"_type": "UMLExtend",
+					"_id": "EXT_PDF",
+					"source": { "$ref": "UC_PDF" },
+					"target": { "$ref": "UC_INSIGHTS" }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A1",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_CREATE" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A2",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_SIGNIN" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A3",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_SYMPTOMS" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A4",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_FLOW" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A5",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_CALENDAR" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A6",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_INSIGHTS" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A7",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_PROFILE" } }
+				},
+				{
+					"_type": "UMLAssociation",
+					"_id": "A8",
+					"end1": { "_type": "UMLAssociationEnd", "reference": { "$ref": "ACTOR_USER" } },
+					"end2": { "_type": "UMLAssociationEnd", "reference": { "$ref": "UC_NOTIF" } }
+				},
+				{
+					"_type": "UMLUseCaseDiagram",
+					"_id": "DIAGRAM_UC",
+					"name": "EndoXAI Use Cases",
+					"ownedViews": [
+						{ "_type": "UMLActorView", "model": { "$ref": "ACTOR_USER" }, "left": 50, "top": 200, "width": 60, "height": 80 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_CREATE" }, "left": 200, "top": 50, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_SIGNIN" }, "left": 200, "top": 120, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_SYMPTOMS" }, "left": 200, "top": 190, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_AI" }, "left": 400, "top": 190, "width": 140, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_FLOW" }, "left": 200, "top": 260, "width": 130, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_CYCLE" }, "left": 400, "top": 260, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_CALENDAR" }, "left": 200, "top": 330, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_INSIGHTS" }, "left": 400, "top": 50, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_PDF" }, "left": 400, "top": 120, "width": 130, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_PROFILE" }, "left": 200, "top": 400, "width": 120, "height": 60 },
+						{ "_type": "UMLUseCaseView", "model": { "$ref": "UC_NOTIF" }, "left": 200, "top": 470, "width": 130, "height": 60 }
+					]
+				}
+			]
+		}
+	]
+}

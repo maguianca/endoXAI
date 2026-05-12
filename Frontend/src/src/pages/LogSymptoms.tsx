@@ -169,8 +169,9 @@ const LogSymptoms: React.FC = () => {
             });
             await fetchAll(uid, true);
             history.push('/calendar');
-        } catch (err) {
-            console.error('Save error:', err); alert('EROARE NOUA: ' + (err.message || err));
+        } catch (err: any) {
+            console.error('Save error:', err); 
+            alert('EROARE NOUA: ' + (err?.message || 'A apărut o eroare la salvare'));
         } finally {
             setSaving(false);
         }

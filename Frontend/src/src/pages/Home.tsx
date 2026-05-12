@@ -76,16 +76,18 @@ const Home: React.FC = () => {
     useEffect(() => { if (uid) fetchAll(uid); }, [uid, fetchAll]);
     useIonViewWillEnter(() => { if (uid) fetchAll(uid); });
 
+    const storeAvgCycle = useCycleStore(s => s.cycleLength);
+    const storeAvgPeriod = useCycleStore(s => s.periodDuration);
+    
     const currentCycleDay = currentCycle?.currentCycleDay || 0;
-    const avgCycleLength = currentCycle?.avgCycleLength || 28;
-    const periodDaysCount = currentCycle?.periodDays?.length || 0;
-    const cycleLength = currentCycle?.avgCycleLength || null;
-
+    const avgCycleLength = Math.round(storeAvgCycle || 28);
+    const avgPeriodDuration = Math.round(storeAvgPeriod || 5);
+    
     const phaseName = getCyclePhase(currentCycleDay, avgCycleLength);
     const weekDays = useMemo(() => generateWeekDays(), []);
 
-    // Calculate days to next period
-    const daysToNextPeriod = Math.max(0, (avgCycleLength || 28) - currentCycleDay);
+    // Calculate days to next period (Standardized with Insights)
+    const daysToNextPeriod = Math.round(Math.max(0, (storeAvgCycle || 28) - currentCycleDay));
 
 
 
@@ -146,7 +148,7 @@ const Home: React.FC = () => {
                                     strokeLinecap="round"
                                     style={{
                                         strokeDasharray: '213.6',
-                                        strokeDashoffset: (213.6 - (213.6 * Math.min(currentCycleDay / (cycleLength || 28), 1))).toString(),
+                                        strokeDashoffset: (213.6 - (213.6 * Math.min(currentCycleDay / (avgCycleLength || 28), 1))).toString(),
                                         transition: 'stroke-dashoffset 0.8s ease'
                                     }}
                                 />
@@ -204,7 +206,7 @@ const Home: React.FC = () => {
                 <div className="home-stats-row">
                     <div className="home-stat-card">
                         <div className="home-stat-value-row">
-                            <span className="home-stat-number">{cycleLength || '28'}</span>
+                            <span className="home-stat-number">{avgCycleLength || '28'}</span>
                             <span className="home-stat-unit">d</span>
                         </div>
                         <span className="home-stat-label">Avg. cycle</span>
