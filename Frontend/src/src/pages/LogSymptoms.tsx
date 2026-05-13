@@ -50,9 +50,7 @@ const CATEGORIES: SymptomCategory[] = [
             'Pelvic pain',
             'Abdominal pain / pressure',
             'Lower back pain',
-            'Back pain',
             'Cramping',
-            'Stomach cramping',
         ],
     },
     {
@@ -66,6 +64,7 @@ const CATEGORIES: SymptomCategory[] = [
             'Vaginal Pain/Pressure',
             'Painful ovulation',
             'Ovarian cysts',
+            'Cysts (unspecified)',
             'Infertility',
             'Hormonal problems',
         ],
@@ -77,7 +76,6 @@ const CATEGORIES: SymptomCategory[] = [
         symptoms: [
             'Bloating',
             'Constipation / Chronic constipation',
-            'Diarrhea',
             'Painful bowel movements',
             'IBS-like symptoms',
             'Digestive / GI problems',
@@ -93,6 +91,8 @@ const CATEGORIES: SymptomCategory[] = [
             'Decreased energy / Exhaustion',
             'Mood swings',
             'Anxiety',
+            'Depression',
+            'Feeling sick',
         ],
     },
     {
@@ -169,7 +169,7 @@ const LogSymptoms: React.FC = () => {
             await fetchAll(uid, true);
             history.push('/calendar');
         } catch (err: unknown) {
-            console.error('Save error:', err); 
+            console.error('Save error:', err);
             const errorMessage = err instanceof Error ? err.message : typeof err === 'object' && err !== null && 'message' in err ? String((err as Record<string, unknown>).message) : 'A apărut o eroare la salvare';
             alert('EROARE NOUA: ' + errorMessage);
         } finally {
@@ -256,7 +256,7 @@ const LogSymptoms: React.FC = () => {
                         </div>
                     );
                 })}
-                
+
                 <div className="log-bottom-bar">
                     <button className="log-main-save-btn" onClick={handleSave} disabled={saving}>
                         <span>{saving ? 'Saving...' : `Save (${selected.size})`}</span>
