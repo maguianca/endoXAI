@@ -7,7 +7,7 @@ import os
 import pandas as pd
 import numpy as np
 import shap 
-from catboost import CatBoostClassifier
+import joblib
 from functools import wraps
 import logging
 import threading
@@ -24,7 +24,7 @@ cred = credentials.Certificate("serviceAccountKey.json")
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
-MODEL_PATH = "catboost_model.cbm"
+MODEL_PATH = "rf_model_youden.joblib"
 model = None
 explainer = None 
 
@@ -70,22 +70,24 @@ SYMPTOMS_FEATURES = [
 
 try:
     if os.path.exists(MODEL_PATH):
-        model = CatBoostClassifier()
-        model.load_model(MODEL_PATH)
+        model_dict = joblib.load(MODEL_PATH)
+        model = model_dict['model']
+        # Use only the features expected by Random Forest
+        SYMPTOMS_FEATURES = model_dict['features']
         
-        # Inițializează explainer cu un sample dummy
-        # ca să pre-compileze — reduce latența la primul request
+        # Initialize explainer with a dummy sample
+        # to pre-compile and reduce latency on first request
         dummy = pd.DataFrame(
             [np.zeros(len(SYMPTOMS_FEATURES))],
             columns=SYMPTOMS_FEATURES
         )
         explainer = shap.TreeExplainer(model)
         _ = explainer.shap_values(dummy)  # warm-up
-        print("✅ CatBoost + SHAP TreeExplainer încărcat")
+        print("Random Forest + SHAP TreeExplainer loaded")
     else:
-        print(f"⚠️ {MODEL_PATH} nu există")
+        print(f"{MODEL_PATH} does not exist")
 except Exception as e:
-    print(f"Eroare la încărcare: {e}")
+    print(f"Loading error: {e}")
 
 
 def require_auth(f):
@@ -285,19 +287,42 @@ def _get_cycle_for_date(uid, date_str):
 
 
 def _calculate_cycle_stats(cycle_data):
-    """Calculate periodDuration and spottingCount from cycle data.
+    """Calculate periodDuration from cycle data.
     Note: cycleLength (real) = next startDate - this startDate, calculated at close time.
     """
     stats = {}
     period_days = cycle_data.get('periodDays', [])
-    spotting_days = cycle_data.get('spottingDays', [])
 
     stats['periodDuration'] = len(period_days)
-    stats['spottingCount'] = len(spotting_days)
     # cycleLength stored in Firestore is set correctly at cycle-close time
     stats['cycleLength'] = cycle_data.get('cycleLength', None)
 
     return stats
+
+
+def _auto_close_past_cycles(uid, exclude_cycle_id):
+    """Finds any other cycles for this user that are incorrectly left open
+    and safely closes them based on their last period day.
+    """
+    cycles_ref = db.collection('users').document(uid).collection('cycles')
+    open_cycles = cycles_ref.where('closed', '==', False).get()
+    
+    for doc in open_cycles:
+        if doc.id != exclude_cycle_id:
+            cycle_data = doc.to_dict()
+            period_days = cycle_data.get('periodDays', [])
+            end_date = max(period_days) if period_days else cycle_data.get('startDate')
+            
+            stats = _calculate_cycle_stats({
+                **cycle_data,
+                'endDate': end_date
+            })
+            
+            doc.reference.update({
+                'closed': True,
+                'endDate': end_date,
+                'periodDuration': stats['periodDuration']
+            })
 
 
 @app.route('/api/log-day', methods=['POST'])
@@ -311,7 +336,7 @@ def log_day(token_uid):
         data = request.get_json()
         uid = data.get('uid')
         date_str = data.get('date')  # "YYYY-MM-DD"
-        flow = data.get('flow')      # "heavy" | "medium" | "light" | "spotting" | null
+        flow = data.get('flow')      # "heavy" | "medium" | "light" | null
         symptoms = data.get('symptoms', []) # NEW: Get symptoms from request
 
         if not uid or not date_str:
@@ -332,7 +357,6 @@ def log_day(token_uid):
         }
 
         is_period = flow in ('heavy', 'medium', 'light')
-        is_spotting = flow == 'spotting'
 
         cycles_ref = db.collection('users').document(uid).collection('cycles')
         # TARGETED LOGGING: find the cycle this date actually belongs to
@@ -374,10 +398,8 @@ def log_day(token_uid):
                                 'closed': True,
                                 'cycleLength': real_cycle_length,
                                 'periodDays': [date_str],
-                                'spottingDays': [],
                                 'days': {date_str: day_entry},
                                 'periodDuration': 1,
-                                'spottingCount': 0,
                                 'endoScore': None,
                                 'riskLevel': None,
                             }, merge=True)
@@ -390,13 +412,12 @@ def log_day(token_uid):
                                 'newCycle': True
                             }), 201
                         else:
-                            # Logare cronologică standard (Azi și Mâine)
+                            # Standard chronological logging (Today and Tomorrow)
                             old_ref.update({
                                 'endDate': old_end,
                                 'closed': True,
                                 'cycleLength': real_cycle_length,
-                                'periodDuration': old_stats['periodDuration'],
-                                'spottingCount': old_stats['spottingCount'],
+                                'periodDuration': old_stats['periodDuration']
                             })
 
                             new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
@@ -405,14 +426,14 @@ def log_day(token_uid):
                                 'endDate': date_str,
                                 'closed': False,
                                 'periodDays': [date_str],
-                                'spottingDays': [],
                                 'days': {date_str: day_entry},
                                 'cycleLength': None,
                                 'periodDuration': 1,
-                                'spottingCount': 0,
                                 'endoScore': None,
                                 'riskLevel': None,
                             }, merge=True)
+
+                            _auto_close_past_cycles(uid, f'cycle_{date_str}')
 
                             return jsonify({
                                 'message': 'New cycle started',
@@ -423,10 +444,6 @@ def log_day(token_uid):
                 update_data = {
                     f'days.{date_str}': day_entry,
                 }
-                
-                # Curățare dacă anterior a fost spotting
-                if date_str in cycle_data.get('spottingDays', []):
-                    update_data['spottingDays'] = firestore.ArrayRemove([date_str])
 
                 if date_str not in period_days:
                     update_data['periodDays'] = firestore.ArrayUnion([date_str])
@@ -457,14 +474,15 @@ def log_day(token_uid):
                     'endDate': date_str,
                     'closed': False,
                     'periodDays': [date_str],
-                    'spottingDays': [],
                     'days': {date_str: day_entry},
                     'cycleLength': None,
                     'periodDuration': 1,
-                    'spottingCount': 0,
                     'endoScore': None,
                     'riskLevel': None,
                 }, merge=True)
+                
+                _auto_close_past_cycles(uid, f'cycle_{date_str}')
+                
                 # For First Cycle, current will pick it up
                 threading.Thread(target=_update_prediction, args=(uid,)).start()
 
@@ -475,7 +493,7 @@ def log_day(token_uid):
                 }), 201
 
         else:
-            # Case B: Logging Non-Period Symptoms/Spotting
+            # Case B: Logging Non-Period Symptoms
             if target_cycle:
                 update_data = {
                     f'days.{date_str}': day_entry,
@@ -483,23 +501,15 @@ def log_day(token_uid):
                 
                 cycle_data_dict = target_cycle.to_dict()
                 
-                # Ștergem ziua din spottingDays dacă utilizatoarea a anulat-o
-                spotting_days = cycle_data_dict.get('spottingDays', [])
-                if is_spotting:
-                    if date_str not in spotting_days:
-                        update_data['spottingDays'] = firestore.ArrayUnion([date_str])
-                elif date_str in spotting_days:
-                    update_data['spottingDays'] = firestore.ArrayRemove([date_str])
-
-                # Marea Curățenie: dacă așază 'None' dar înainte era Period Day
+                # Clean up: if 'None' is logged but it was previously a Period Day
                 period_days = cycle_data_dict.get('periodDays', [])
                 if date_str in period_days:
                     update_data['periodDays'] = firestore.ArrayRemove([date_str])
                     
-                    # Căutăm restul de zile salvate, fără cea ștearsă acum
+                    # Find the remaining saved days, excluding the one just removed
                     ramase = [d for d in period_days if d != date_str]
                     if ramase:
-                        # Rescrie complet granițele de la zero pentru siguranță matematică
+                        # Completely rewrite the boundaries from scratch for safety
                         update_data['startDate'] = min(ramase)
                         update_data['endDate'] = max(ramase)
 
@@ -544,7 +554,6 @@ def log_symptoms(token_uid):
                 'endDate': date_str,
                 'closed': False,
                 'periodDays': [],
-                'spottingDays': [],
                 'days': {
                     date_str: {
                         'is_period': False,
@@ -557,6 +566,9 @@ def log_symptoms(token_uid):
                 'endoScore': None,
                 'riskLevel': None,
             })
+            
+            _auto_close_past_cycles(uid, f'cycle_{date_str}')
+            
             threading.Thread(target=_update_prediction, args=(uid, new_cycle_ref.get())).start()
             return jsonify({'message': 'New cycle created with symptoms', 'cycleId': f'cycle_{date_str}'}), 201
         update_payload = {
@@ -605,9 +617,6 @@ def get_current_cycle(uid, token_uid):
         for date in cycle_data.get('periodDays', []):
             if date not in days:
                 days[date] = {'flow': 'medium'}
-        for date in cycle_data.get('spottingDays', []):
-            if date not in days:
-                days[date] = {'flow': 'spotting'}
         cycle_data['days'] = days
 
 
@@ -640,9 +649,7 @@ def get_current_cycle(uid, token_uid):
             'endDate': cycle_data.get('endDate'),
             'currentCycleDay': current_day,
             'periodDays': cycle_data.get('periodDays', []),
-            'spottingDays': cycle_data.get('spottingDays', []),
             'periodDuration': stats['periodDuration'],
-            'spottingCount': stats['spottingCount'],
             'days': cycle_data.get('days', {}),
             'avgCycleLength': avg_cycle_length,
             'estimatedNextPeriod': estimated_next,
@@ -675,9 +682,6 @@ def get_cycle_history(uid, token_uid):
             for date in c.get('periodDays', []):
                 if date not in days:
                     days[date] = {'flow': 'medium'}
-            for date in c.get('spottingDays', []):
-                if date not in days:
-                    days[date] = {'flow': 'spotting'}
             c['days'] = days
             cycles.append(c)
         closed = [c for c in cycles if c.get('closed', False)]
@@ -791,7 +795,9 @@ def _update_prediction(uid, cycle_doc=None):
         if explainer is not None:
             try:
                 sv = explainer.shap_values(X)
-                raw_shap = sv[0]
+                # For Random Forest in sklearn, sv has shape (1, n_features, 2). 
+                # Extract shap values for the positive class (index 1)
+                raw_shap = sv[0, :, 1]
                 temp_shap_data = []
 
                 for idx, symptom_name in enumerate(SYMPTOMS_FEATURES):
@@ -808,10 +814,10 @@ def _update_prediction(uid, cycle_doc=None):
                 temp_shap_data.sort(key=lambda x: abs(x['impact']), reverse=True)
                 shap_data = temp_shap_data
                 xai_status = 'ready'
-                logger.info(f"✅ SHAP: {len(shap_data)} active markers found")
+                logger.info(f"SHAP: {len(shap_data)} active markers found")
 
             except Exception as se:
-                logger.error(f"⚠️ SHAP calculation failed: {se}", exc_info=True)
+                logger.error(f"SHAP calculation failed: {se}", exc_info=True)
                 xai_status = 'error'
                 shap_data = None  # Explicitly None to indicate error, not "no symptoms"
         else:
@@ -846,7 +852,7 @@ def _update_prediction(uid, cycle_doc=None):
         }
 
     except Exception as e:
-        print(f"❌ Prediction error pentru {uid}: {e}")
+        print(f"Prediction error for {uid}: {e}")
         import traceback
         traceback.print_exc()
         return None
