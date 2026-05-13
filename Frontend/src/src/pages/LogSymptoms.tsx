@@ -14,14 +14,13 @@ import {
 } from 'ionicons/icons';
 import { useHistory, useLocation } from 'react-router-dom';
 import { useAuth } from '../useAuth';
-import api from '../firebaseConfig';
 import { todayLocalISO, formatFullDate } from '../lib/dateUtils';
 import { useCycleStore } from '../store/cycleStore';
 import './LogSymptoms.css';
 
 interface SymptomCategory {
     id: string;
-    icon: any;
+    icon: string;
     title: string;
     symptoms: string[];
 }
@@ -169,9 +168,10 @@ const LogSymptoms: React.FC = () => {
             });
             await fetchAll(uid, true);
             history.push('/calendar');
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Save error:', err); 
-            alert('EROARE NOUA: ' + (err?.message || 'A apărut o eroare la salvare'));
+            const errorMessage = err instanceof Error ? err.message : typeof err === 'object' && err !== null && 'message' in err ? String((err as Record<string, unknown>).message) : 'A apărut o eroare la salvare';
+            alert('EROARE NOUA: ' + errorMessage);
         } finally {
             setSaving(false);
         }
@@ -191,7 +191,6 @@ const LogSymptoms: React.FC = () => {
 
             <IonContent className="log-page-bg" scrollY={true}>
 
-                {/* ── Date Section ── */}
                 <div className="log-date-card">
                     <div className="log-date-info">
                         <h4>Logging for</h4>
@@ -199,8 +198,6 @@ const LogSymptoms: React.FC = () => {
                     </div>
                     {isPast && <div className="log-date-badge">Past day</div>}
                 </div>
-
-                {/* ── Blood Flow Section ── */}
                 <div className="log-accordion-card log-flow-card" style={{ paddingBottom: '16px' }}>
                     <div className="log-acc-header" style={{ cursor: 'default' }}>
                         <div className="log-acc-icon"><IonIcon icon={waterOutline} style={{ color: '#ff4b72' }} /></div>
@@ -222,7 +219,6 @@ const LogSymptoms: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── Categories ── */}
                 {CATEGORIES.map(cat => {
                     const isExp = expandedCats.has(cat.id);
                     const count = cat.symptoms.filter(s => selected.has(s)).length;
@@ -260,11 +256,9 @@ const LogSymptoms: React.FC = () => {
                         </div>
                     );
                 })}
-
-                {/* ── Bottom Save Action ── */}
+                
                 <div className="log-bottom-bar">
                     <button className="log-main-save-btn" onClick={handleSave} disabled={saving}>
-                        <span className="log-emoji-btn">😊</span>
                         <span>{saving ? 'Saving...' : `Save (${selected.size})`}</span>
                     </button>
                     <button className="log-secondary-back" onClick={() => history.goBack()}>

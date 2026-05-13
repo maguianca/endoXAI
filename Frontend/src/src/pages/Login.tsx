@@ -10,24 +10,26 @@ const Login: React.FC = () => {
         document.body.classList.add('auth-theme');
         const themeColorMeta = document.querySelector('meta[name="theme-color"]');
         if (themeColorMeta) themeColorMeta.setAttribute('content', '#11082E');
-        
-        // ✨ Capacitor StatusBar Handling (for iPhone native)
         try {
-            import('@capacitor/status-bar').then(({ StatusBar }) => {
+            import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
                 StatusBar.setBackgroundColor({ color: '#11082E' }).catch(() => {});
-                StatusBar.setStyle({ style: import('@capacitor/status-bar').then(m => m.Style.Dark) as any }).catch(() => {});
+                StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
             });
-        } catch (e) {}
+        } catch {
+            //ignore
+        }
 
         return () => {
             document.body.classList.remove('auth-theme');
             if (themeColorMeta) themeColorMeta.setAttribute('content', '#FFF8F0');
             try {
-                import('@capacitor/status-bar').then(({ StatusBar }) => {
+                import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
                     StatusBar.setBackgroundColor({ color: '#FFF8F0' }).catch(() => {});
-                    StatusBar.setStyle({ style: import('@capacitor/status-bar').then(m => m.Style.Light) as any }).catch(() => {});
+                    StatusBar.setStyle({ style: Style.Light }).catch(() => {});
                 });
-            } catch (e) {}
+            } catch {
+                //ignore
+            }
         };
     }, []);
 
@@ -35,13 +37,9 @@ const Login: React.FC = () => {
         <IonPage className="auth-theme-page" style={{ backgroundColor: '#11082E' }}>
             <IonContent className="auth-background" scrollY={true} fullscreen={true}>
                 <div className="auth-container">
-
-                    {/* Hero — Logo + Brand */}
                     <div className="auth-hero">
                         <img src="/Designer.png" alt="endoXAI" className="auth-logo-img" />
                     </div>
-
-                    {/* Card */}
                     <div className="auth-card">
                         <div className="auth-card-handle" />
                         <h2 className="auth-title">Welcome to EndoXAI!</h2>

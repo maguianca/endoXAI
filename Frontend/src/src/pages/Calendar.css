@@ -1,4 +1,3 @@
-/* Calendar.css Full Override */
 
 .cal-premium-page {
     --ion-background-color: #FFF8F0;
@@ -13,7 +12,6 @@
     padding: 0 20px 60px;
 }
 
-/* Header */
 .cal-topbar {
     display: flex;
     justify-content: space-between;
@@ -63,7 +61,6 @@
     background: #e2dcd4;
 }
 
-/* Weekdays */
 .cal-grid-header {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -76,7 +73,6 @@
     color: #a8a4b4;
 }
 
-/* Grid */
 .cal-premium-grid {
     display: flex;
     flex-direction: column;
@@ -112,7 +108,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 14px; /* like the image */
+    border-radius: 14px;
     font-size: 16px;
     font-weight: 600;
     color: #241c4a;
@@ -120,7 +116,6 @@
     border: 2px solid transparent;
 }
 
-/* States */
 .state-selected {
     border-color: #241c4a;
 }
@@ -159,7 +154,6 @@
     background-color: #ffffff;
 }
 
-/* Legend */
 .cal-legend {
     display: flex;
     justify-content: center;
@@ -183,7 +177,6 @@
 .leg-logged { background: transparent; border: 2px solid #9f1e3c; border-radius: 4px; box-sizing: border-box;}
 .leg-predicted { background: transparent; border: 2px dashed #f6bbc9; border-radius: 4px; box-sizing: border-box;}
 
-/* Action Card */
 .cal-action-card {
     background: #fff;
     border-radius: 28px;
@@ -227,7 +220,6 @@
     font-size: 15px;
 }
 
-/* Prediction Card */
 .cal-prediction-card {
     background-color: #f7f4f1;
     border: 1px dashed #e8e3dc;
@@ -270,7 +262,6 @@
     font-family: 'Playfair Display', serif;
 }
 
-/* Symptom Tags */
 .ac-tags-container {
     display: flex;
     flex-direction: column;

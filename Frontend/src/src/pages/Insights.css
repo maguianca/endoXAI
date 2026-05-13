@@ -1,13 +1,7 @@
-/* ══════════════════════════════════════════════════════
-   EndoAI — Insights Screen (Luxury Wellness)
-   Deep Plum + Cream + Gold
-   ══════════════════════════════════════════════════════ */
-
 .endo-background {
     --background: var(--bg-page, #FFF8F0);
 }
 
-/* ─── Header ─── */
 .insights-header {
     display: flex;
     justify-content: space-between;
@@ -54,12 +48,10 @@
     box-shadow: 0 2px 8px rgba(45, 27, 105, 0.25);
 }
 
-/* ─── Scroll Area ─── */
 .insights-scroll-area {
     padding: 16px 20px 60px;
 }
 
-/* ─── Hero Risk Card ─── */
 .premium-card {
     background: var(--surface, #fff);
     border-radius: var(--radius-lg, 24px);
@@ -79,7 +71,6 @@
     box-shadow: 0 8px 32px rgba(45, 27, 105, 0.35);
 }
 
-/* GAUGE SECTION — Flex layout */
 .gauge-section {
     display: flex;
     align-items: center;
@@ -101,7 +92,7 @@
 
 .gauge-progress {
     fill: none;
-    stroke: #D4A017; /* 🌟 GOLD — la fel ca cercul de pe Home */
+    stroke: #D4A017;
     stroke-width: 10;
     stroke-linecap: round;
     transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -134,7 +125,6 @@
     margin-top: 2px;
 }
 
-/* RISK INFO — Right side of gauge */
 .risk-badge-info {
     flex: 1;
 }
@@ -185,8 +175,6 @@
     color: rgba(255, 248, 240, 0.5);
     line-height: 1.4;
 }
-
-/* ─── SHAP XAI Section ─── */
 .xai-lite-section {
     margin-top: 20px;
     padding-top: 20px;
@@ -268,7 +256,6 @@
     line-height: 1.4;
 }
 
-/* ─── Stats Row ─── */
 .stats-grid-row {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
@@ -330,7 +317,6 @@
     margin-top: 2px;
 }
 
-/* ─── Advisory Card ─── */
 .advisory-card {
     background: rgba(232, 160, 191, 0.06);
     border: 1px dashed rgba(232, 160, 191, 0.25);
@@ -383,7 +369,6 @@
     height: 40px;
 }
 
-/* ─── Animations ─── */
 @keyframes insSlideDown {
     from { opacity: 0; transform: translateY(-12px); }
     to { opacity: 1; transform: translateY(0); }
@@ -394,7 +379,6 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* ─── Trend Charts ─── */
 .chart-card {
     padding: 20px 16px;
     background: #fff;

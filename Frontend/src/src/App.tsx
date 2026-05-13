@@ -17,7 +17,6 @@ import SignUp from './pages/SignUp';
 import SignIn from './pages/SignIn';
 import LogSymptoms from './pages/LogSymptoms';
 import { AuthProvider } from './AuthContext';
-import { CycleProvider } from './contexts/CycleContext';
 import { useAuth } from './useAuth';
 
 import '@ionic/react/css/core.css';
@@ -32,7 +31,7 @@ import '@ionic/react/css/flex-utils.css';
 import '@ionic/react/css/display.css';
 // import '@ionic/react/css/palettes/dark.system.css';
 import './theme/variables.css';
-import './index.css'; // ✨ NEW: Activăm Refitting-ul de Design! ✨
+import './index.css';
 
 setupIonicReact();
 
@@ -43,10 +42,8 @@ const AppRoutes: React.FC = () => {
         const setupNotifications = async () => {
             if (!isLoggedIn) return;
             try {
-                // Request push permissions from user
                 const permStatus = await LocalNotifications.requestPermissions();
                 if (permStatus.display === 'granted') {
-                    // Schedule daily at 12:00
                     await LocalNotifications.schedule({
                         notifications: [
                             {
@@ -57,7 +54,7 @@ const AppRoutes: React.FC = () => {
                                     on: { hour: 12, minute: 0 },
                                     repeats: true,
                                 },
-                                smallIcon: 'ic_stat_onesignal_default', // standard fallback icon
+                                smallIcon: 'ic_stat_onesignal_default',
                             }
                         ]
                     });
@@ -130,9 +127,7 @@ const AppRoutes: React.FC = () => {
 const App: React.FC = () => (
     <IonApp>
         <AuthProvider>
-            <CycleProvider>
-                <AppRoutes />
-            </CycleProvider>
+            <AppRoutes />
         </AuthProvider>
     </IonApp>
 );

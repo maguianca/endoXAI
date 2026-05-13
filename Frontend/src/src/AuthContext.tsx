@@ -31,25 +31,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [email, setEmail] = useState<string | null>(null);
     const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-
-    // Listen to Firebase Auth state changes
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => {
             if (user) {
                 setUid(user.uid);
                 setEmail(user.email);
                 setFirebaseUser(user);
-                
-                // Immediately set cached name natively to prevent UI flicker
                 const { value: cachedName } = await Preferences.get({ key: `userName_${user.uid}` });
                 if (cachedName) {
                     setName(cachedName);
                 }
-                
-                // Unblock React render immediately
                 setLoading(false);
-                
-                // Background fetch real profile name from our backend/Firestore 
                 try {
                     const profile = await api.getUserProfile(user.uid);
                     if (profile.name) {
@@ -91,9 +83,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const isLoggedIn = !!uid;
 
     if (loading) {
-        return null; // or a loading spinner
+        return null;
     }
-
     return (
         <AuthContext.Provider value={{ isLoggedIn, uid, name, email, firebaseUser, setName, login, logout }}>
             {children}

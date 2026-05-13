@@ -1,11 +1,6 @@
 import { firebaseAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from './firebase';
-
-// Use Vite env var if provided, otherwise default to the deployed backend URL
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL as string) ?? `https://endoxai.onrender.com/api`;
 
-/**
- * Get the current Firebase ID token for API requests.
- */
 async function getIdToken(): Promise<string | null> {
     const user = firebaseAuth.currentUser;
     if (!user) return null;
@@ -24,15 +19,9 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 export const api = {
-    /**
-     * Sign up: creates Firebase Auth account + Firestore profile.
-     */
     signup: async (name: string, email: string, password: string) => {
-        // 1. Create Firebase Auth account (client-side)
         const userCredential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
         const idToken = await userCredential.user.getIdToken();
-
-        // 2. Create Firestore profile via backend
         const res = await fetch(`${API_BASE_URL}/create-profile`, {
             method: 'POST',
             headers: {
@@ -51,9 +40,6 @@ export const api = {
         };
     },
 
-    /**
-     * Sign in: authenticates via Firebase Auth + fetches profile.
-     */
     signin: async (email: string, password: string) => {
         // 1. Sign in via Firebase Auth (client-side)
         const userCredential = await signInWithEmailAndPassword(firebaseAuth, email, password);
@@ -75,6 +61,16 @@ export const api = {
             name: data.name,
             email,
         };
+    },
+
+    resetPassword: async (email: string) => {
+        try {
+            const { sendPasswordResetEmail } = await import('./firebase');
+            await sendPasswordResetEmail(firebaseAuth, email);
+        } catch (error: unknown) {
+            const err = error as Error;
+            throw new Error(err.message || 'Failed to send password reset email');
+        }
     },
 
     getUserProfile: async (uid: string) => {

@@ -31,7 +31,6 @@ const Profile: React.FC = () => {
         weight: '—',
         notifications: false,
     });
-    const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [showPrivacy, setShowPrivacy] = useState(false);
@@ -51,8 +50,6 @@ const Profile: React.FC = () => {
                 });
             } catch (err) {
                 console.error('Failed to load profile:', err);
-            } finally {
-                setLoading(false);
             }
         };
         loadData();

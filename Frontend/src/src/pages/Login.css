@@ -1,24 +1,15 @@
-/* ══════════════════════════════════════════════════════
-   EndoAI — Auth Screens (Final Harmonized Design)
-   Luxury Wellness — Deep Plum + Cream + Gold
-   ══════════════════════════════════════════════════════ */
-
-/* ─── Page Background ─── */
 .auth-background {
     --background: #11082E;
-    /* DARK base color matching the image top to hide the notch gap */
     background-color: #11082E;
 }
 
-/* Forțăm fundalul paginii de bază să fie mov-ul închis */
 ion-page:has(.auth-background) {
     background: #11082E !important;
 }
 
-/* Forțăm conținutul să treacă de Dynamic Island / Status Bar */
 ion-content.auth-background {
 
-    --background: #11082E !important; /* Mov-ul închis al imaginii tale */
+    --background: #11082E !important;
     background: #11082E !important;
 }
 
@@ -28,8 +19,6 @@ ion-content.auth-background::part(scroll) {
     background: #11082E !important;
 }
 
-
-/* ─── Container ─── */
 .auth-container {
     display: flex;
     flex-direction: column;
@@ -39,15 +28,11 @@ ion-content.auth-background::part(scroll) {
     position: relative;
 }
 
-
-/* ─── Logo Section (top dark area) ─── */
 .auth-hero {
     flex-shrink: 0;
     width: 100%;
     height: calc(38vh + env(safe-area-inset-top, 0px));
     margin-top: calc(env(safe-area-inset-top, 0px) * -1);
-    /* Tragem imaginea în safe area */
-    /*padding-top: env(safe-area-inset-top, 0px); /* Dar lăsăm interiorul sub safer area */
     position: relative;
     overflow: hidden;
     background: #11082E;
@@ -69,24 +54,19 @@ ion-content.auth-background::part(scroll) {
     animation: authFadeIn 1s ease-out both;
 }
 
-/* ─── Card (bottom cream section) ─── */
 .auth-card {
     width: 100%;
     flex: 1;
     background: #FFF8F0;
-    /* Tot crem, pentru a se îmbina cu fundalul paginii */
     border-radius: 32px 32px 0 0;
     padding: 24px 28px 40px;
     position: relative;
     margin-top: -60px;
-    /* Ridicăm cardul pentru iPhone 14 Pro */
     z-index: 10;
-    /* Eliminăm shadow-ul negru puternic pentru un look mai soft/luxury */
     box-shadow: 0 -12px 32px rgba(45, 27, 105, 0.05);
     animation: authCardSlideUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Card handle / pill */
 .auth-card-handle {
     width: 40px;
     height: 4px;
@@ -95,7 +75,6 @@ ion-content.auth-background::part(scroll) {
     margin: 0 auto 20px;
 }
 
-/* ─── Titles ─── */
 .auth-title {
     margin: 0 0 6px;
     font-family: var(--font-heading);
@@ -115,7 +94,6 @@ ion-content.auth-background::part(scroll) {
     line-height: 1.4;
 }
 
-/* ─── Form ─── */
 .auth-form {
     width: 100%;
     display: flex;
@@ -181,7 +159,6 @@ ion-content.auth-background::part(scroll) {
     opacity: 0.6;
 }
 
-/* ─── Buttons ─── */
 .auth-btn-primary {
     width: 100%;
     padding: 16px;

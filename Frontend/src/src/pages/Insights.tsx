@@ -19,27 +19,29 @@ import {
     ResponsiveContainer, LineChart, Line, Legend 
 } from 'recharts';
 
+interface UserProfile {
+    age?: number | string;
+    height?: number | string;
+    weight?: number | string;
+    [key: string]: unknown;
+}
+
 const Insights: React.FC = () => {
     const { uid, name: userName } = useAuth();
-
-    // Reactively observe global cycle state
     const currentCycle = useCycleStore(s => s.currentCycle);
     const cycleHistory = useCycleStore(s => s.cycleHistory) || [];
     const storeAvgCycle = useCycleStore(s => s.cycleLength);
     const storeAvgPeriod = useCycleStore(s => s.periodDuration);
     const fetchAll = useCycleStore(s => s.fetchAll);
-
-    const [profile, setProfile] = useState<any>(null);
+    const [profile, setProfile] = useState<UserProfile | null>(null);
     const [timeRange, setTimeRange] = useState('1M');
     const [exporting, setExporting] = useState(false);
 
     useEffect(() => {
         if (uid) {
-            fetchAll(uid, true); // Force refresh to get latest AI scores
+            fetchAll(uid, true);
         }
     }, [uid, fetchAll, timeRange]);
-
-    // Re-fetch data every time the page is opened
     useIonViewWillEnter(() => {
         if (uid) fetchAll(uid, true);
     });
@@ -48,8 +50,6 @@ const Insights: React.FC = () => {
         if (!uid) return;
         api.getUserProfile(uid).then(d => setProfile(d.profile || {}));
     }, [uid]);
-
-    // Derived values
     const score = currentCycle?.endoScore ?? 0;
     const riskLevel = currentCycle?.riskLevel || 'Unknown';
     const currentCycleDay = currentCycle?.currentCycleDay || 0;
@@ -63,8 +63,6 @@ const Insights: React.FC = () => {
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference - (score / 100) * circumference;
     const daysToNextPeriod = Math.round(Math.max(0, (storeAvgCycle || 28) - currentCycleDay));
-
-    // Prepare Chart Data
     const getChartData = () => {
         const raw = [...cycleHistory, currentCycle].filter(Boolean);
         const cycleMap = new Map();
@@ -110,7 +108,6 @@ const Insights: React.FC = () => {
             doc.setTextColor(100);
             doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 27);
             doc.line(14, 32, pageWidth - 14, 32);
-
             doc.setFontSize(12); doc.setTextColor(0); doc.setFont('helvetica', 'bold');
             doc.text('Patient Demographics', 14, 42);
             doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
@@ -118,15 +115,12 @@ const Insights: React.FC = () => {
             doc.text(`Age: ${profile?.age || '—'} years`, 14, 56);
             doc.text(`Height: ${profile?.height || '—'} cm`, 80, 50);
             doc.text(`Weight: ${profile?.weight || '—'} kg`, 80, 56);
-
             doc.setFont('helvetica', 'bold'); doc.text('AI Screening Results', 14, 70);
             doc.setFont('helvetica', 'normal');
             doc.text(`Risk Score: ${Math.round(score)}%`, 14, 78);
             doc.text(`Classification: ${riskLevel} Risk`, 14, 84);
 
             let nextY = 95;
-
-            // Gather and Dedup cycles
             const rawAllCycles = [...cycleHistory, currentCycle].filter(Boolean);
             const cycleMap = new Map();
             rawAllCycles.forEach(c => {
@@ -136,7 +130,7 @@ const Insights: React.FC = () => {
                 .sort((a, b) => b.startDate.localeCompare(a.startDate))
                 .slice(0, 6);
 
-            uniqueCycles.forEach((cycle, index) => {
+            uniqueCycles.forEach((cycle) => {
                 const pageHeight = doc.internal.pageSize.getHeight();
                 const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -161,25 +155,23 @@ const Insights: React.FC = () => {
                 } else {
                     doc.text(`Endometriosis Risk Score: Not calculated yet`, 14, nextY);
                 }
-                nextY += 10; // Add space after score
-
-                // Risk Factors (SHAP)
+                nextY += 10;
                 const totalRiskScore = Math.round(cycle.endoScore || 0);
                 const rawRiskFactors = cycle.shapMarkers || [];
-                const positiveLogOddsSum = rawRiskFactors.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
+                const positiveLogOddsSum = rawRiskFactors.reduce((acc: number, m: { impact: number; name: string }) => m.impact > 0 ? acc + m.impact : acc, 0);
 
                 const mapImpactToPercent = (impact: number) => {
                     if (positiveLogOddsSum <= 0.0001) return 0;
                     return Math.round((impact / positiveLogOddsSum) * totalRiskScore);
                 };
 
-                const riskFactors = rawRiskFactors.filter((m: any) => Math.abs(mapImpactToPercent(m.impact)) > 0);
+                const riskFactors = rawRiskFactors.filter((m: { impact: number; name: string }) => Math.abs(mapImpactToPercent(m.impact)) > 0);
                 
                 if (riskFactors.length > 0) {
                     doc.setFontSize(11); doc.setFont('helvetica', 'bold');
                     doc.text('Key Risk Factors Identified', 14, nextY);
 
-                    const factorsTable = riskFactors.map((m: any) => {
+                    const factorsTable = riskFactors.map((m: { impact: number; name: string }) => {
                         const val = mapImpactToPercent(m.impact);
                         return [m.name, val > 0 ? `+${val}%` : `${val}%`];
                     });
@@ -192,26 +184,21 @@ const Insights: React.FC = () => {
                         styles: { lineColor: [200, 200, 200], lineWidth: 0.1, fontSize: 9 },
                         headStyles: { fillColor: [245, 245, 245], textColor: [0, 0, 0], fontStyle: 'bold' }
                     });
-                    nextY = (doc as any).lastAutoTable.finalY + 15;
+                    nextY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 15;
                 } else {
                     nextY += 5;
                 }
 
                 // Extract Timeline Data specifically for this cycle
-                let timelineData: Record<string, { flow?: string, spotting?: boolean, symptoms: string[] }> = {};
+                const timelineData: Record<string, { flow?: string, symptoms: string[] }> = {};
 
                 (cycle.periodDays || []).forEach((d: string) => {
                     if (!timelineData[d]) timelineData[d] = { symptoms: [] };
                     if (!timelineData[d].flow) timelineData[d].flow = 'period';
                 });
 
-                (cycle.spottingDays || []).forEach((d: string) => {
-                    if (!timelineData[d]) timelineData[d] = { symptoms: [] };
-                    timelineData[d].spotting = true;
-                });
-
                 if (cycle.days) {
-                    Object.entries(cycle.days).forEach(([d, info]: [string, any]) => {
+                    Object.entries(cycle.days as Record<string, { flow?: string; symptoms?: string[] }>).forEach(([d, info]) => {
                         if (!timelineData[d]) timelineData[d] = { symptoms: [] };
                         if (info.flow) timelineData[d].flow = info.flow;
                         if (info.symptoms && Array.isArray(info.symptoms)) {
@@ -219,7 +206,6 @@ const Insights: React.FC = () => {
                         }
                     });
                 }
-
                 const sortedDates = Object.keys(timelineData).sort((a, b) => b.localeCompare(a));
 
                 const tableRows = sortedDates.map(d => {
@@ -229,8 +215,6 @@ const Insights: React.FC = () => {
                     if (day.flow && day.flow !== 'none') {
                         if (day.flow === 'period') flowType = 'Period (Unspecified)';
                         else flowType = day.flow.charAt(0).toUpperCase() + day.flow.slice(1) + ' Flow';
-                    } else if (day.spotting) {
-                        flowType = 'Spotting';
                     }
 
                     const symptomStr = day.symptoms.length > 0 ? day.symptoms.join(', ') : '-';
@@ -251,7 +235,7 @@ const Insights: React.FC = () => {
                         styles: { lineColor: [200, 200, 200], lineWidth: 0.1, fontSize: 9 },
                         headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold' }
                     });
-                    nextY = (doc as any).lastAutoTable.finalY + 20;
+                    nextY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 20;
                 } else {
                     doc.setFontSize(10); doc.setFont('helvetica', 'italic'); doc.setTextColor(150);
                     doc.text('No symptom or bleeding data recorded for this cycle.', 14, nextY);
@@ -334,7 +318,7 @@ const Insights: React.FC = () => {
                                 if (xStatus === 'error') {
                                     return (
                                         <div className="premium-card xai-status-card error">
-                                            <p>⚠️ Deep Analysis temporarily unavailable. Please try logging symptoms again.</p>
+                                            <p> Deep Analysis temporarily unavailable. Please try logging symptoms again.</p>
                                         </div>
                                     );
                                 }
@@ -347,7 +331,7 @@ const Insights: React.FC = () => {
                                                 <div className="shap-list">
                                                     {(() => {
                                                         const cScore = Math.round(currentCycle?.endoScore || 0);
-                                                        const posSum = sMarkers.reduce((acc: any, m: any) => m.impact > 0 ? acc + m.impact : acc, 0);
+                                                        const posSum = sMarkers.reduce((acc: number, m: { impact: number; name: string }) => m.impact > 0 ? acc + m.impact : acc, 0);
                                                         
                                                         const mapImpactToPercent = (impact: number) => {
                                                             if (posSum <= 0.0001) return 0;
@@ -355,9 +339,9 @@ const Insights: React.FC = () => {
                                                         };
 
                                                         return sMarkers
-                                                            .filter((m: any) => Math.abs(mapImpactToPercent(m.impact)) > 0)
+                                                            .filter((m: { impact: number; name: string }) => Math.abs(mapImpactToPercent(m.impact)) > 0)
                                                             .slice(0, 5)
-                                                            .map((m: any, i: number) => {
+                                                            .map((m: { impact: number; name: string }, i: number) => {
                                                                 const val = mapImpactToPercent(m.impact);
                                                                 return (
                                                                     <div key={i} className="shap-item">

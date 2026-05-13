@@ -22,34 +22,18 @@ const PHASE_DATA: Record<string, { label: string, color: string }> = {
 
 const getCyclePhase = (cycleDay: number, avgLength: number): string => {
     if (cycleDay <= 0) return 'Tracking';
-
-    // 🩸 Menstrual: Day 1 to 5 (standard)
     if (cycleDay <= 5) return 'Menstrual Phase';
-
-    // 🍳 Ovulation is usually approx 14 days BEFORE the next period
     const ovulationDay = Math.max(6, avgLength - 14);
-
-    // 🌱 Follicular: From end of period until before ovulation
     if (cycleDay < ovulationDay - 1) return 'Follicular Phase';
-
-    // ✨ Ovulation Window: 3 days centered on ovulationDay
     if (cycleDay <= ovulationDay + 1) return 'Ovulation Phase';
-
-    // 🍂 Luteal: From after ovulation until end of cycle
     if (cycleDay <= avgLength) return 'Luteal Phase';
-
     return 'Late Luteal';
 };
 
 
-
-/**
- * Generate 7 days for the week strip, centered on today.
- */
 const generateWeekDays = () => {
     const today = new Date();
     const days = [];
-    // Start from 3 days before today
     for (let i = -3; i <= 3; i++) {
         const d = new Date(today);
         d.setDate(today.getDate() + i);
@@ -75,23 +59,12 @@ const Home: React.FC = () => {
 
     useEffect(() => { if (uid) fetchAll(uid); }, [uid, fetchAll]);
     useIonViewWillEnter(() => { if (uid) fetchAll(uid); });
-
     const storeAvgCycle = useCycleStore(s => s.cycleLength);
-    const storeAvgPeriod = useCycleStore(s => s.periodDuration);
-    
     const currentCycleDay = currentCycle?.currentCycleDay || 0;
     const avgCycleLength = Math.round(storeAvgCycle || 28);
-    const avgPeriodDuration = Math.round(storeAvgPeriod || 5);
-    
     const phaseName = getCyclePhase(currentCycleDay, avgCycleLength);
     const weekDays = useMemo(() => generateWeekDays(), []);
-
-    // Calculate days to next period (Standardized with Insights)
     const daysToNextPeriod = Math.round(Math.max(0, (storeAvgCycle || 28) - currentCycleDay));
-
-
-
-
     const navigateToCalendar = () => history.push('/calendar');
     const navigateToLog = () => history.push('/log-symptoms');
 
@@ -129,7 +102,6 @@ const Home: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* 📅 Circle Progress Ring */}
                         <div className="home-hero-progress">
                             <svg width="80" height="80" viewBox="0 0 80 80" className="home-hero-svg">
                                 <circle
@@ -161,7 +133,6 @@ const Home: React.FC = () => {
                 </div>
 
 
-                {/* ── Week Strip ── */}
                 <div className="home-week-section">
                     <p className="home-week-title">This week</p>
                     <div className="home-week-strip">
@@ -184,7 +155,6 @@ const Home: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── Endo Tracker Card ── */}
                 <div className="home-tracker-card">
                     <div className="home-tracker-badge">
                         <span className="home-tracker-badge-icon">🎗️</span>
@@ -201,8 +171,7 @@ const Home: React.FC = () => {
 
 
                 </div>
-
-                {/* ── Stats Row ── */}
+                
                 <div className="home-stats-row">
                     <div className="home-stat-card">
                         <div className="home-stat-value-row">

@@ -13,14 +13,11 @@ const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const CalendarView: React.FC = () => {
     const history = useHistory();
     const { uid } = useAuth();
-    
-    // Global state
     const fetchAll = useCycleStore(s => s.fetchAll);
     const flowMap = useCycleStore(s => s.flowMap);
     const daysData = useCycleStore(s => s.daysData);
     const currentCycle = useCycleStore(s => s.currentCycle);
-
-    // Initial Date
+    const storeAvgCycle = useCycleStore(s => s.cycleLength);
     const todayStr = navigator.language ? new Date().toLocaleDateString('en-CA') : todayLocalISO();
     const parsedToday = parseISO(todayStr) || { year: new Date().getFullYear(), month: new Date().getMonth() };
 
@@ -36,12 +33,8 @@ const CalendarView: React.FC = () => {
         if (uid) fetchAll(uid);
     }, [uid, fetchAll]);
 
-    // Next Prediction logic
     const currentCycleDay = currentCycle?.currentCycleDay || 0;
-    const effectiveAvg = currentCycle?.avgCycleLength || 28;
-    const daysUntilNextStart = Math.max(effectiveAvg - currentCycleDay, 0);
-
-    // Build predicted string dates
+    const daysUntilNextStart = Math.round(Math.max(0, (storeAvgCycle || 28) - currentCycleDay));
     const predictedSet = useMemo(() => {
         const pSet = new Set<string>();
         const nextDateObj = new Date();
@@ -55,19 +48,12 @@ const CalendarView: React.FC = () => {
         }
         return pSet;
     }, [daysUntilNextStart]);
-
-    // Format for Next period card
     const nextDateObjForCard = new Date();
     nextDateObjForCard.setDate(nextDateObjForCard.getDate() + daysUntilNextStart);
     const formattedNextDate = nextDateObjForCard.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-
-    // Grid Builder
     const getDaysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
-    
-    // JS Date day is 0=Sun, 1=Mon ... 6=Sat. 
-    // We want Mo=0, Tu=1 ... Su=6
     const getFirstDayOffset = (y: number, m: number) => {
-        let wd = new Date(y, m, 1).getDay();
+        const wd = new Date(y, m, 1).getDay();
         return wd === 0 ? 6 : wd - 1;
     };
 
@@ -95,9 +81,8 @@ const CalendarView: React.FC = () => {
 
     const buildGrid = () => {
         const grid = [];
-        let rIdx = 0;
         let cIdx = 0;
-        let cells = [];
+        let cells: any[] = [];
 
         // Prev month padding
         for (let i = 0; i < firstDayOffset; i++) {
@@ -106,7 +91,6 @@ const CalendarView: React.FC = () => {
             cIdx++;
         }
 
-        // Current month
         for (let d = 1; d <= daysInCurrentMonth; d++) {
             const iso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
             cells.push({ type: 'day', day: d, iso });
@@ -117,8 +101,6 @@ const CalendarView: React.FC = () => {
                 cIdx = 0;
             }
         }
-
-        // Next month padding
         if (cIdx > 0 || grid.length < 6) {
             let nextD = 1;
             while (cIdx < 7) {
@@ -132,14 +114,9 @@ const CalendarView: React.FC = () => {
     };
 
     const grid = buildGrid();
-
-    // Selected Date data
     const selFlow = flowMap[selectedDateStr] || null;
     const selSymptoms = daysData[selectedDateStr]?.symptoms || [];
     const hasLogToday = !!selFlow || selSymptoms.length > 0;
-    
-    // Formatting the selected date line 
-    // e.g. "TUESDAY, APRIL 14, 2026"
     const parsedSel = new Date(selectedDateStr);
     const selDateText = parsedSel.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
 
@@ -183,7 +160,7 @@ const CalendarView: React.FC = () => {
                                     const isPeriod = !!flowMap[iso];
                                     const hasSymp = (daysData[iso]?.symptoms || []).length > 0;
 
-                                    let bgClasses = [];
+                                    const bgClasses: string[] = [];
                                     if (isSelected && !isToday) bgClasses.push('state-selected');
                                     if (isToday) bgClasses.push('state-today');
                                     else if (isPeriod && !isPredicted) bgClasses.push('state-period');

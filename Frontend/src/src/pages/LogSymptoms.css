@@ -1,13 +1,7 @@
-/* ══════════════════════════════════════════════════════
-   EndoAI — Log Symptoms Screen (Luxury Wellness)
-   Deep Plum + Cream + Rose
-   ══════════════════════════════════════════════════════ */
-
 .log-page-bg {
     --background: var(--bg-page, #FFF8F0);
 }
 
-/* ─── Top Header ─── */
 .log-header-nav {
     display: flex;
     justify-content: space-between;
@@ -50,7 +44,6 @@
     padding: 0;
 }
 
-/* ─── Date Section ─── */
 .log-date-card {
     background: rgba(45, 27, 105, 0.04);
     border-radius: var(--radius-lg);
@@ -89,7 +82,6 @@
     font-weight: 700;
 }
 
-/* ─── Accordions ─── */
 .log-accordion-card {
     background: #fff;
     border-radius: var(--radius-lg);
@@ -149,7 +141,6 @@
     padding: 8px 0;
 }
 
-/* ─── Symptom Item ─── */
 .log-symp-row {
     width: 100%;
     padding: 14px 20px;
@@ -201,7 +192,6 @@
     font-size: 14px;
 }
 
-/* ─── Bottom Action Bar ─── */
 .log-bottom-bar {
     padding: 24px 20px calc(env(safe-area-inset-bottom, 20px) + 20px);
     display: flex;

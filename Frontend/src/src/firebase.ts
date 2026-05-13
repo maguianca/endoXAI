@@ -5,6 +5,7 @@ import {
     signInWithEmailAndPassword,
     signOut,
     onAuthStateChanged,
+    sendPasswordResetEmail,
     type User,
 } from 'firebase/auth';
 
@@ -27,6 +28,7 @@ export {
     signInWithEmailAndPassword,
     signOut,
     onAuthStateChanged,
+    sendPasswordResetEmail,
 };
 
 export type { User };

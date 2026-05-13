@@ -1,13 +1,7 @@
-/* ══════════════════════════════════════════════════════
-   EndoAI — Profile Screen (Luxury Wellness)
-   Deep Plum + Cream + Gold
-   ══════════════════════════════════════════════════════ */
-
 .profile-background {
     --background: var(--bg-page, #FFF8F0);
 }
 
-/* ─── Top Hero Section ─── */
 .profile-hero {
     background: linear-gradient(180deg, #11082E 0%, #1A0B45 60%, #2D1B69 100%);
     padding: 60px 24px 40px;
@@ -19,7 +13,6 @@
     overflow: hidden;
 }
 
-/* Add some decorative glow */
 .profile-hero::before {
     content: '';
     position: absolute;
@@ -49,8 +42,6 @@
     box-shadow: 0 8px 24px rgba(45, 27, 105, 0.2);
 }
 
-
-
 .profile-name {
     font-family: var(--font-heading);
     font-size: 2.2rem;
@@ -67,14 +58,13 @@
     margin: 4px 0 0;
 }
 
-/* ─── Stats Bar ─── */
 .profile-stats-bar {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     background: #fff;
     padding: 20px 0;
-    margin-top: -20px; /* Slight overlap with hero */
-    border-radius: 0 0 0 0; /* No rounding yet, handled by content area? Mockup shows it's a strip */
+    margin-top: -20px;
+    border-radius: 0 0 0 0;
     position: relative;
     z-index: 10;
     box-shadow: 0 4px 12px rgba(45, 27, 105, 0.04);
@@ -108,7 +98,6 @@
     margin-top: 4px;
 }
 
-/* ─── Menu Sections ─── */
 .profile-content {
     padding: 24px 20px 40px;
 }
@@ -203,7 +192,6 @@
 }
 
 
-/* ─── Toggle Switch Overlay ─── */
 .toggle-switch {
     position: relative;
     width: 44px;
@@ -248,7 +236,6 @@ input:checked + .slider:before {
     transform: translateX(20px);
 }
 
-/* ─── Action Button ─── */
 .profile-logout-btn {
     width: 100%;
     padding: 16px;
@@ -271,7 +258,6 @@ input:checked + .slider:before {
     background: rgba(195, 90, 121, 0.12);
 }
 
-/* ── Privacy Modal ── */
 .privacy-modal {
     --height: 70%;
     --border-radius: 20px 20px 0 0;
