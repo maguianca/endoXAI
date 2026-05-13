@@ -7,11 +7,12 @@ import os
 import pandas as pd
 import numpy as np
 import shap 
-import joblib
+from catboost import CatBoostClassifier
 from functools import wraps
 import logging
 import threading
 from dotenv import load_dotenv
+import joblib
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -48,10 +49,8 @@ SYMPTOMS_FEATURES = [
     "IBS-like symptoms",
     "Pain / Chronic pain",
     "Cysts (unspecified)",
-    "Stomach cramping",
     "Hormonal problems",
     "Extreme / Severe pain",
-    "Back pain",
     "Pain after Intercourse",
     "Constipation / Chronic constipation",
     "Painful ovulation",
@@ -64,37 +63,30 @@ SYMPTOMS_FEATURES = [
     "Vaginal Pain/Pressure",
     "Acne / pimples",
     "Mood swings",
-    "Diarrhea"
+    "Depression",
+    "Feeling sick",
 ]
-
 
 try:
     if os.path.exists(MODEL_PATH):
         model_dict = joblib.load(MODEL_PATH)
         model = model_dict['model']
-        # Use only the features expected by Random Forest
         SYMPTOMS_FEATURES = model_dict['features']
-        
-        # Initialize explainer with a dummy sample
-        # to pre-compile and reduce latency on first request
         dummy = pd.DataFrame(
             [np.zeros(len(SYMPTOMS_FEATURES))],
             columns=SYMPTOMS_FEATURES
         )
         explainer = shap.TreeExplainer(model)
-        _ = explainer.shap_values(dummy)  # warm-up
+        _ = explainer.shap_values(dummy) 
         print("Random Forest + SHAP TreeExplainer loaded")
     else:
-        print(f"{MODEL_PATH} does not exist")
+        print(f"{MODEL_PATH} does not exists")
 except Exception as e:
-    print(f"Loading error: {e}")
+    print(f"Error loading model: {e}")
 
 
 def require_auth(f):
-    """Verify Firebase ID token from Authorization header.
-    Injects `token_uid` into kwargs so the route can
-    compare it against the uid it is acting on.
-    """
+    """Verify Firebase ID token from Authorization header."""
     @wraps(f)
     def decorated(*args, **kwargs):
         auth_header = request.headers.get('Authorization', '')
@@ -113,7 +105,6 @@ def require_auth(f):
 
 
 def _assert_owns(token_uid: str, uid: str):
-    """Return a 403 response if token owner ≠ requested uid."""
     if token_uid != uid:
         return jsonify({'error': 'Forbidden: you can only access your own data'}), 403
     return None
@@ -122,22 +113,15 @@ def _assert_owns(token_uid: str, uid: str):
 @app.route('/api/create-profile', methods=['POST'])
 @require_auth
 def create_profile(token_uid):
-    """Create a Firestore profile for a newly signed-up user.
-    The Firebase Auth account is created client-side via the Firebase SDK.
-    This endpoint only creates the Firestore user document.
-    """
+    """Create a Firestore profile for a newly signed-up user."""
     try:
         data = request.get_json()
         name = data.get('name', '').strip()
-
-        # Fetch the user's email from Firebase Auth
         firebase_user = auth.get_user(token_uid)
         email = firebase_user.email or ''
 
         users_ref = db.collection('users')
         user_ref = users_ref.document(token_uid)
-
-        # Only create if it doesn't already exist
         if user_ref.get().exists:
             return jsonify({
                 'message': 'Profile already exists',
@@ -169,17 +153,13 @@ def create_profile(token_uid):
 @app.route('/api/verify-token', methods=['POST'])
 @require_auth
 def verify_token(token_uid):
-    """Verify a Firebase ID token and return the user's Firestore profile.
-    Called after client-side sign-in to fetch user data.
-    """
+    """Verify a Firebase ID token and return the user's Firestore profile."""
     try:
         user_doc = db.collection('users').document(token_uid).get()
-
         if not user_doc.exists:
             return jsonify({'error': 'User profile not found. Please sign up first.'}), 404
 
         user_data = user_doc.to_dict()
-
         return jsonify({
             'message': 'Token verified',
             'uid': token_uid,
@@ -199,7 +179,6 @@ def user_profile(uid, token_uid):
     err = _assert_owns(token_uid, uid)
     if err:
         return err
-
     if request.method == 'GET':
         try:
             doc = db.collection('users').document(uid).get()
@@ -212,27 +191,21 @@ def user_profile(uid, token_uid):
         except Exception as e:
             logger.error(f"Get user profile error: {e}", exc_info=True)
             return jsonify({'error': 'Internal server error'}), 500
-
     elif request.method == 'PUT':
         try:
             data = request.get_json()
             allowed_fields = ['age', 'height', 'weight', 'notifications']
             profile_update = {}
-
             for field in allowed_fields:
                 if field in data:
                     profile_update[field] = data[field]
-
             if not profile_update:
                 return jsonify({'error': 'No valid fields to update'}), 400
 
             doc_ref = db.collection('users').document(uid)
             doc = doc_ref.get()
-
             if not doc.exists:
                 return jsonify({'error': 'User not found'}), 404
-
-            # Use dot notation to merge, not overwrite the entire profile object
             update_payload = {f'profile.{k}': v for k, v in profile_update.items()}
             doc_ref.update(update_payload)
 
@@ -250,7 +223,7 @@ NEW_CYCLE_GAP_DAYS = 14
 
 
 def _get_current_cycle(uid):
-    """Find the current (open) cycle for a user — not marked as closed"""
+    """Find the current open cycle for a user not marked as closed"""
     cycles_ref = db.collection('users').document(uid).collection('cycles')
     results = cycles_ref.order_by('startDate', direction=firestore.Query.DESCENDING).limit(5).get()
     for doc in results:
@@ -287,23 +260,16 @@ def _get_cycle_for_date(uid, date_str):
 
 
 def _calculate_cycle_stats(cycle_data):
-    """Calculate periodDuration from cycle data.
-    Note: cycleLength (real) = next startDate - this startDate, calculated at close time.
-    """
+    """cycleLength (real)= next startDate-this startDate, calculated at close time"""
     stats = {}
     period_days = cycle_data.get('periodDays', [])
-
     stats['periodDuration'] = len(period_days)
-    # cycleLength stored in Firestore is set correctly at cycle-close time
     stats['cycleLength'] = cycle_data.get('cycleLength', None)
 
     return stats
 
 
 def _auto_close_past_cycles(uid, exclude_cycle_id):
-    """Finds any other cycles for this user that are incorrectly left open
-    and safely closes them based on their last period day.
-    """
     cycles_ref = db.collection('users').document(uid).collection('cycles')
     open_cycles = cycles_ref.where('closed', '==', False).get()
     
@@ -328,21 +294,14 @@ def _auto_close_past_cycles(uid, exclude_cycle_id):
 @app.route('/api/log-day', methods=['POST'])
 @require_auth
 def log_day(token_uid):
-    """
-    Log a day's data: flow, symptoms, painLevel, mood, notes.
-    Auto-detects whether this belongs to the current cycle or starts a new one.
-    """
     try:
         data = request.get_json()
         uid = data.get('uid')
-        date_str = data.get('date')  # "YYYY-MM-DD"
-        flow = data.get('flow')      # "heavy" | "medium" | "light" | null
-        symptoms = data.get('symptoms', []) # NEW: Get symptoms from request
-
+        date_str = data.get('date') 
+        flow = data.get('flow')   
+        symptoms = data.get('symptoms', [])
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
-
-        # Reject future dates (allowing +1 day for timezone tolerance)
         safe_today_dt = datetime.datetime.utcnow() + datetime.timedelta(days=1)
         safe_today_str = safe_today_dt.strftime('%Y-%m-%d')
         if date_str > safe_today_str:
@@ -353,28 +312,18 @@ def log_day(token_uid):
             return err
         day_entry = {
             'flow': flow,
-            'symptoms': symptoms # NEW: Save symptoms in day_entry
+            'symptoms': symptoms
         }
-
         is_period = flow in ('heavy', 'medium', 'light')
-
         cycles_ref = db.collection('users').document(uid).collection('cycles')
-        # TARGETED LOGGING: find the cycle this date actually belongs to
         target_cycle = _get_cycle_for_date(uid, date_str)
-        current_cycle = _get_current_cycle(uid) # We still need to know the latest active one for new cycle logic
-
+        current_cycle = _get_current_cycle(uid) 
         if is_period:
-            # Case A: We are update an EXISTING cycle that contains this date
             if target_cycle:
                 cycle_data = target_cycle.to_dict()
                 period_days = cycle_data.get('periodDays', [])
                 is_this_target_closed = cycle_data.get('closed', False)
-
-                # Check if this date is so far from the cycle's latest period day that it warrants a NEW cycle
-                # (But only if this is the LATEST cycle, otherwise we are just editing history)
-
                 if len(period_days) > 0:
-                    # Check gap from the last period day
                     last_period = max(period_days)
                     last_dt = datetime.datetime.strptime(last_period, '%Y-%m-%d')
                     new_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
@@ -412,7 +361,6 @@ def log_day(token_uid):
                                 'newCycle': True
                             }), 201
                         else:
-                            # Standard chronological logging (Today and Tomorrow)
                             old_ref.update({
                                 'endDate': old_end,
                                 'closed': True,
@@ -447,8 +395,6 @@ def log_day(token_uid):
 
                 if date_str not in period_days:
                     update_data['periodDays'] = firestore.ArrayUnion([date_str])
-
-                # DYNAMIC BOUNDARIES: Update start or end if this date expands the cycle
                 current_start = cycle_data.get('startDate')
                 current_end = cycle_data.get('endDate')
 
@@ -459,7 +405,6 @@ def log_day(token_uid):
 
                 target_cycle.reference.update(update_data)
                 threading.Thread(target=_update_prediction, args=(uid, target_cycle)).start()
-
                 return jsonify({
                     'message': 'Day logged (Targeted/Merged)',
                     'cycleId': target_cycle.id,
@@ -467,7 +412,6 @@ def log_day(token_uid):
                 }), 200
 
             else:
-                # No target cycle found for this date, or it's the very first cycle
                 new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                 new_cycle_ref.set({
                     'startDate': date_str,
@@ -482,8 +426,6 @@ def log_day(token_uid):
                 }, merge=True)
                 
                 _auto_close_past_cycles(uid, f'cycle_{date_str}')
-                
-                # For First Cycle, current will pick it up
                 threading.Thread(target=_update_prediction, args=(uid,)).start()
 
                 return jsonify({
@@ -493,29 +435,20 @@ def log_day(token_uid):
                 }), 201
 
         else:
-            # Case B: Logging Non-Period Symptoms
             if target_cycle:
                 update_data = {
                     f'days.{date_str}': day_entry,
                 }
-                
                 cycle_data_dict = target_cycle.to_dict()
-                
-                # Clean up: if 'None' is logged but it was previously a Period Day
                 period_days = cycle_data_dict.get('periodDays', [])
                 if date_str in period_days:
                     update_data['periodDays'] = firestore.ArrayRemove([date_str])
-                    
-                    # Find the remaining saved days, excluding the one just removed
                     ramase = [d for d in period_days if d != date_str]
                     if ramase:
-                        # Completely rewrite the boundaries from scratch for safety
                         update_data['startDate'] = min(ramase)
                         update_data['endDate'] = max(ramase)
-
                 target_cycle.reference.update(update_data)
                 threading.Thread(target=_update_prediction, args=(uid, target_cycle)).start()
-
                 return jsonify({
                     'message': 'Day logged into history (Targeted)',
                     'cycleId': target_cycle.id,
@@ -525,7 +458,6 @@ def log_day(token_uid):
                 return jsonify({
                     'error': 'No suitable cycle found for this date. Please log a period day first for this month range.'
                 }), 400
-
     except Exception as e:
         logger.error(f"Log day error: {e}", exc_info=True)
         return jsonify({'error': 'Internal server error'}), 500
@@ -566,9 +498,7 @@ def log_symptoms(token_uid):
                 'endoScore': None,
                 'riskLevel': None,
             })
-            
             _auto_close_past_cycles(uid, f'cycle_{date_str}')
-            
             threading.Thread(target=_update_prediction, args=(uid, new_cycle_ref.get())).start()
             return jsonify({'message': 'New cycle created with symptoms', 'cycleId': f'cycle_{date_str}'}), 201
         update_payload = {
@@ -597,7 +527,6 @@ def log_symptoms(token_uid):
 @app.route('/api/cycle/<uid>/current', methods=['GET'])
 @require_auth
 def get_current_cycle(uid, token_uid):
-    """Get the current (open) cycle with all stats"""
     try:
         err = _assert_owns(token_uid, uid)
         if err:
@@ -611,21 +540,15 @@ def get_current_cycle(uid, token_uid):
             }), 200
 
         cycle_data = current.to_dict()
-
-        # Ensure days dict is complete — fill from periodDays if missing
         days = cycle_data.get('days', {})
         for date in cycle_data.get('periodDays', []):
             if date not in days:
                 days[date] = {'flow': 'medium'}
         cycle_data['days'] = days
-
-
         start_dt = datetime.datetime.strptime(cycle_data['startDate'], '%Y-%m-%d').date()
         today_date = datetime.datetime.utcnow().date()
         current_day = (today_date - start_dt).days
-
         stats = _calculate_cycle_stats(cycle_data)
-
         cycles_ref = db.collection('users').document(uid).collection('cycles')
         all_cycles = cycles_ref.order_by('startDate', direction=firestore.Query.DESCENDING).get()
         closed = [c.to_dict() for c in all_cycles if c.to_dict().get('closed', False)]
@@ -634,14 +557,8 @@ def get_current_cycle(uid, token_uid):
             lengths = [c['cycleLength'] for c in closed if c.get('cycleLength')]
             if lengths:
                 avg_cycle_length = round(sum(lengths) / len(lengths))
-        
-        # FIX: Point 3 - Blind Prediction for new users
-        # If no history, assume medical default of 28 days
         effective_avg = avg_cycle_length or 28
-
-        # Estimate next period
         estimated_next = max(effective_avg - current_day, 0)
-
         return jsonify({
             'hasCycle': True,
             'cycleId': current.id,
@@ -655,17 +572,15 @@ def get_current_cycle(uid, token_uid):
             'estimatedNextPeriod': estimated_next,
             'endoScore': cycle_data.get('endoScore'),
             'riskLevel': cycle_data.get('riskLevel'),
-            'shapMarkers': cycle_data.get('shapMarkers', []), # NEW: Send SHAP data to app
+            'shapMarkers': cycle_data.get('shapMarkers', [])
         }), 200
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-
 @app.route('/api/cycle/<uid>/history', methods=['GET'])
 @require_auth
 def get_cycle_history(uid, token_uid):
-    """Get all past (closed) cycles for insights"""
     try:
         err = _assert_owns(token_uid, uid)
         if err:
@@ -677,7 +592,6 @@ def get_cycle_history(uid, token_uid):
         for doc in results:
             c = doc.to_dict()
             c['id'] = doc.id
-            # Ensure days dict is complete — fill from periodDays if missing
             days = c.get('days', {})
             for date in c.get('periodDays', []):
                 if date not in days:
@@ -687,7 +601,6 @@ def get_cycle_history(uid, token_uid):
         closed = [c for c in cycles if c.get('closed', False)]
         avg_cycle_length = None
         avg_period_duration = None
-
         if len(closed) > 0:
             lengths = [c['cycleLength'] for c in closed if c.get('cycleLength')]
             durations = [c['periodDuration'] for c in closed if c.get('periodDuration')]
@@ -695,7 +608,6 @@ def get_cycle_history(uid, token_uid):
                 avg_cycle_length = round(sum(lengths) / len(lengths), 1)
             if durations:
                 avg_period_duration = round(sum(durations) / len(durations), 1)
-
         return jsonify({
             'cycles': cycles,
             'totalCycles': len(cycles),
@@ -710,36 +622,28 @@ def get_cycle_history(uid, token_uid):
 @app.route('/api/cycle/<uid>/recalculate', methods=['POST'])
 @require_auth
 def recalculate_cycles(uid, token_uid):
-    """Recalculate cycleLength for all closed cycles using correct formula:
-    cycleLength = next cycle startDate - this cycle startDate
-    """
+    """cycleLength=next cycle startDate -this cycle startDate"""
     try:
         err = _assert_owns(token_uid, uid)
         if err:
             return err
-
         cycles_ref = db.collection('users').document(uid).collection('cycles')
         results = cycles_ref.order_by('startDate', direction=firestore.Query.ASCENDING).get()
-
         cycles = [(doc.id, doc.to_dict()) for doc in results]
         updated = 0
 
         for i, (doc_id, cycle_data) in enumerate(cycles):
             if not cycle_data.get('closed', False):
-                continue  # skip open cycle
-
-            # Find the next cycle (the one after this one)
+                continue
             if i + 1 < len(cycles):
                 next_start = cycles[i + 1][1].get('startDate')
             else:
                 next_start = None
-
             if next_start:
                 this_start = cycle_data.get('startDate')
                 this_dt = datetime.datetime.strptime(this_start, '%Y-%m-%d')
                 next_dt = datetime.datetime.strptime(next_start, '%Y-%m-%d')
                 correct_length = (next_dt - this_dt).days
-
                 cycles_ref.document(doc_id).update({
                     'cycleLength': correct_length
                 })
@@ -763,18 +667,13 @@ def _update_prediction(uid, cycle_doc=None):
     if model is None:
         print("Prediction skipped: Model is None")
         return None
-
     try:
-        # Re-fetch document if a snapshot was passed to avoid stale data from async calls
         if cycle_doc:
             target_doc = cycle_doc.reference.get()
         else:
             target_doc = _get_current_cycle(uid)
-        
         if not target_doc or not target_doc.exists:
             return None
-
-        # Set status to pending immediately in DB so frontend shows loader
         target_doc.reference.update({'xaiStatus': 'pending'})
 
         cycle_data = target_doc.to_dict()
@@ -785,25 +684,20 @@ def _update_prediction(uid, cycle_doc=None):
             for s in info.get('symptoms', []):
                 logged_symptoms.add(s)
         features = [1 if s in logged_symptoms else 0 for s in SYMPTOMS_FEATURES]
-
         X = pd.DataFrame([features], columns=SYMPTOMS_FEATURES)
         probs = model.predict_proba(X)[0]
         risk_score = round(float(probs[1]) * 100, 2)
         shap_data = None
         xai_status = 'pending'
-        
         if explainer is not None:
             try:
                 sv = explainer.shap_values(X)
-                # For Random Forest in sklearn, sv has shape (1, n_features, 2). 
-                # Extract shap values for the positive class (index 1)
                 raw_shap = sv[0, :, 1]
                 temp_shap_data = []
 
                 for idx, symptom_name in enumerate(SYMPTOMS_FEATURES):
                     is_present = features[idx]
                     shap_val = float(raw_shap[idx])
-
                     if is_present == 1 and abs(shap_val) > 0.0001:
                         temp_shap_data.append({
                             'name': symptom_name,
@@ -815,29 +709,25 @@ def _update_prediction(uid, cycle_doc=None):
                 shap_data = temp_shap_data
                 xai_status = 'ready'
                 logger.info(f"SHAP: {len(shap_data)} active markers found")
-
             except Exception as se:
                 logger.error(f"SHAP calculation failed: {se}", exc_info=True)
                 xai_status = 'error'
-                shap_data = None  # Explicitly None to indicate error, not "no symptoms"
+                shap_data = None
         else:
             xai_status = 'unavailable'
-
         if risk_score < 50:
             risk_level = "Low"
         elif risk_score < 80:
             risk_level = "Medium"
         else:
             risk_level = "High"
-
         target_doc.reference.update({
             'endoScore': risk_score,
             'riskLevel': risk_level,
             'lastPredictedAt': firestore.SERVER_TIMESTAMP,
             'shapMarkers': shap_data,
-            'xaiStatus': xai_status, # NEW: Explicit XAI status
+            'xaiStatus': xai_status,
         })
-
         return {
             'score': risk_score,
             'riskLevel': risk_level,
@@ -852,23 +742,19 @@ def _update_prediction(uid, cycle_doc=None):
         }
 
     except Exception as e:
-        print(f"Prediction error for {uid}: {e}")
+        print(f"Prediction error pentru {uid}: {e}")
         import traceback
         traceback.print_exc()
         return None
 
-
 @app.route('/api/predict/<uid>', methods=['POST'])
 @require_auth
 def predict_risk(uid, token_uid):
-    """Manually trigger prediction for a user."""
     err = _assert_owns(token_uid, uid)
     if err: return err
-
     result = _update_prediction(uid)
     if not result:
         return jsonify({'error': 'Prediction failed or model not loaded'}), 500
-
     return jsonify(result), 200
 
 if __name__ == '__main__':
