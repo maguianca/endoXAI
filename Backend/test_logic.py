@@ -8,44 +8,43 @@ sys.modules['firebase_admin.credentials'] = MagicMock()
 sys.modules['firebase_admin.firestore'] = MagicMock()
 sys.modules['firebase_admin.auth'] = MagicMock()
 
-from app import _calculate_cycle_stats, NEW_CYCLE_GAP_DAYS, SYMPTOMS_FEATURES
+from app import CycleManager, EndoPredictor, NEW_CYCLE_GAP_DAYS
+
+# Create test instances with mocked dependencies
+cycle_manager = CycleManager(MagicMock())
+SYMPTOMS_FEATURES = EndoPredictor.SYMPTOMS_FEATURES
 
 
 # ============================================================
-# 1. ECP: _calculate_cycle_stats
+# 1. ECP: calculate_cycle_stats
 # ============================================================
 
 def test_stats_complete_data():
-    """ECP Class 1: Complete cycle with period and spotting days"""
+    """ECP Class 1: Complete cycle with period days"""
     cycle_data = {
         'periodDays': ['2023-10-01', '2023-10-02', '2023-10-03'],
-        'spottingDays': ['2023-10-04'],
         'cycleLength': 28
     }
-    result = _calculate_cycle_stats(cycle_data)
+    result = cycle_manager.calculate_cycle_stats(cycle_data)
     assert result['periodDuration'] == 3
-    assert result['spottingCount'] == 1
     assert result['cycleLength'] == 28
 
 def test_stats_empty_data():
     """ECP Class 2: Newly created cycle with no data"""
     cycle_data = {'cycleLength': None}
-    result = _calculate_cycle_stats(cycle_data)
+    result = cycle_manager.calculate_cycle_stats(cycle_data)
     assert result['periodDuration'] == 0
-    assert result['spottingCount'] == 0
     assert result['cycleLength'] is None
 
 def test_stats_period_only():
-    """ECP Class 3: Cycle with period days but no spotting"""
+    """ECP Class 3: Cycle with period days only"""
     cycle_data = {
         'periodDays': ['2023-10-01', '2023-10-02', '2023-10-03',
                        '2023-10-04', '2023-10-05'],
-        'spottingDays': [],
         'cycleLength': 30
     }
-    result = _calculate_cycle_stats(cycle_data)
+    result = cycle_manager.calculate_cycle_stats(cycle_data)
     assert result['periodDuration'] == 5
-    assert result['spottingCount'] == 0
     assert result['cycleLength'] == 30
 
 
@@ -58,6 +57,12 @@ def _compute_gap(date1_str, date2_str):
     dt1 = datetime.datetime.strptime(date1_str, '%Y-%m-%d')
     dt2 = datetime.datetime.strptime(date2_str, '%Y-%m-%d')
     return abs((dt2 - dt1).days)
+
+def test_gap_1_day_same_cycle():
+    """BVA: 1 day gap (consecutive) -> same cycle"""
+    gap = _compute_gap('2023-10-01', '2023-10-02')
+    assert gap == 1
+    assert gap <= NEW_CYCLE_GAP_DAYS  # Same cycle
 
 def test_gap_13_days_same_cycle():
     """BVA: 13 days gap -> should remain in same cycle"""
@@ -83,12 +88,6 @@ def test_gap_28_days_new_cycle():
     assert gap == 28
     assert gap > NEW_CYCLE_GAP_DAYS  # New cycle
 
-def test_gap_1_day_same_cycle():
-    """BVA: 1 day gap (consecutive) -> same cycle"""
-    gap = _compute_gap('2023-10-01', '2023-10-02')
-    assert gap == 1
-    assert gap <= NEW_CYCLE_GAP_DAYS  # Same cycle
-
 
 # ============================================================
 # 3. Decision Table: Risk Level Classification
@@ -102,6 +101,10 @@ def _classify_risk(score):
         return "Medium"
     else:
         return "High"
+
+def test_risk_zero():
+    """Decision Table: score = 0 -> Low"""
+    assert _classify_risk(0) == "Low"
 
 def test_risk_low():
     """Decision Table: score = 25 -> Low"""
@@ -130,10 +133,6 @@ def test_risk_boundary_80():
 def test_risk_high():
     """Decision Table: score = 95 -> High"""
     assert _classify_risk(95) == "High"
-
-def test_risk_zero():
-    """Decision Table: score = 0 -> Low"""
-    assert _classify_risk(0) == "Low"
 
 def test_risk_100():
     """Decision Table: score = 100 -> High"""
@@ -204,11 +203,11 @@ if __name__ == '__main__':
         ("ECP  | Cycle Stats - Empty data", test_stats_empty_data),
         ("ECP  | Cycle Stats - Period only", test_stats_period_only),
         # BVA: Gap Detection
+        ("BVA  | Gap 1 day - Consecutive", test_gap_1_day_same_cycle),
         ("BVA  | Gap 13 days - Same cycle", test_gap_13_days_same_cycle),
         ("BVA  | Gap 14 days - Boundary (same)", test_gap_14_days_same_cycle),
         ("BVA  | Gap 15 days - New cycle", test_gap_15_days_new_cycle),
         ("BVA  | Gap 28 days - New cycle", test_gap_28_days_new_cycle),
-        ("BVA  | Gap 1 day - Consecutive", test_gap_1_day_same_cycle),
         # Decision Table: Risk
         ("DT   | Risk score 0 -> Low", test_risk_zero),
         ("DT   | Risk score 25 -> Low", test_risk_low),

@@ -235,7 +235,7 @@ const Profile: React.FC = () => {
                                 </div>
                                 <div className="p-info-item">
                                     <h4 className="p-info-title">Private AI Processing</h4>
-                                    <p className="p-info-text">Medical data is processed on a private server using our CatBoost model. This data is not shared with any third parties.</p>
+                                    <p className="p-info-text">Medical data is processed on a private server using our Random Forest model. This data is not shared with any third parties.</p>
                                 </div>
                                 <div className="p-info-item">
                                     <h4 className="p-info-title">XAI Transparency</h4>
