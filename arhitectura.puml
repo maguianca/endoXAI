@@ -1,0 +1,228 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam monochrome false
+skinparam packageStyle rectangle
+
+package "Frontend (Ionic/React + Zustand)" {
+
+    class "<b>AppRoutes</b>" as AppRoutes #EAF4FC {
+        +isLoggedIn: boolean
+        +renderRoutes()
+        +setupNotifications()
+    }
+
+    class "<b>Login</b>" as Login #EAF4FC {
+        <<Landing Page>>
+    }
+
+    class "<b>SignIn</b>" as SignIn #EAF4FC {
+        -email: string
+        -password: string
+        +handleSubmit(e: FormEvent)
+        +handleForgotPassword(resetEmail: string)
+    }
+
+    class "<b>SignUp</b>" as SignUp #EAF4FC {
+        -name: string
+        -email: string
+        -password: string
+        +handleSubmit(e: FormEvent)
+    }
+
+    class "<b>Home</b>" as Home #EAF4FC {
+        -currentCycleDay: number
+        -avgCycleLength: number
+        -phaseName: string
+        -weekDays: Day[]
+        -daysToNextPeriod: number
+        +navigateToCalendar()
+        +navigateToLog()
+    }
+
+    class "<b>Calendar</b>" as CalendarView #EAF4FC {
+        -currentYear: number
+        -currentMonth: number
+        -selectedDateStr: string
+        -predictedSet: Set<string>
+        +buildGrid(): Cell[][]
+        +handlePrevMonth()
+        +handleNextMonth()
+        +onDateSelect(iso: string)
+    }
+
+    class "<b>Insights</b>" as Insights #EAF4FC {
+        -timeRange: string
+        -profile: UserProfile
+        -exporting: boolean
+        +getChartData(): ChartPoint[]
+        +generatePDF()
+        +renderShapMarkers()
+        +renderAreaChart()
+        +renderLineChart()
+    }
+
+    class "<b>LogSymptoms</b>" as LogSymptoms #EAF4FC {
+        -selected: Set<string>
+        -sheetFlow: string | null
+        -expandedCats: Set<string>
+        -dateStr: string
+        -saving: boolean
+        +toggleSymptom(s: string)
+        +toggleCategory(id: string)
+        +handleSave()
+        +loadSymptoms()
+    }
+
+    class "<b>Profile</b>" as Profile #EAF4FC {
+        -profile: ProfileData
+        -editing: boolean
+        -saving: boolean
+        -showPrivacy: boolean
+        +handleLogout()
+        +handleSave()
+        +toggleNotifications()
+        +updateField(key, val)
+    }
+
+    class "<b>CycleStore</b>" as CycleStore <<Zustand Store>> #EAF4FC {
+        +currentCycle: Cycle
+        +cycleHistory: Cycle[]
+        +daysData: Record<string, DayEntry>
+        +flowMap: Record<string, string>
+        +cycleLength: number
+        +periodDuration: number
+        +status: string
+        +lastFetchedAt: number
+        +fetchAll(uid, force?)
+        +logDay(uid, date, data)
+        +logSymptoms(uid, date, symptoms)
+    }
+
+    class "<b>AuthContext</b>" as AuthContext <<React Context>> #EAF4FC {
+        +uid: string
+        +name: string
+        +email: string
+        +firebaseUser: User
+        +isLoggedIn: boolean
+        +setName(name: string)
+        +login(uid, name, email)
+        +logout()
+    }
+}
+
+package "Backend (Flask + Services)" {
+    class "<b>FlaskAPI</b>" as FlaskAPI <<Module>> #FDF0F3 {
+        +create_profile()
+        +verify_token()
+        +user_profile()
+        +log_day()
+        +log_symptoms()
+        +get_current_cycle()
+        +get_cycle_history()
+        +recalculate_cycles()
+        +predict_risk()
+        +health()
+    }
+
+    class "<b>EndoPredictor</b>" as EndoPredictor <<Service>> #FDF0F3 {
+        -model: RandomForest
+        -explainer: SHAP_TreeExplainer
+        -features: List<String>
+        +SYMPTOMS_FEATURES: Static List
+        +update_prediction(uid, cycle_doc)
+        -load_model(path)
+    }
+
+    class "<b>CycleManager</b>" as CycleManager <<Service>> #FDF0F3 {
+        -db: Firestore
+        +get_current_cycle(uid)
+        +get_cycle_for_date(uid, date)
+        +auto_close_past_cycles(uid, exclude_id)
+        +calculate_cycle_stats(data)
+    }
+}
+
+package "Data Models (Firestore Entities)" {
+    class "<b>User</b>" as User <<document>> #FDF4EC {
+        +uid: string
+        +name: string
+        +email: string
+        +createdAt: timestamp
+    }
+
+    class "<b>Profile</b>" as ProfileDoc <<nested map>> #FDF4EC {
+        +age: number
+        +height: number
+        +weight: number
+        +notifications: boolean
+        +diagnosisDate: string
+    }
+
+    class "<b>Cycle</b>" as Cycle <<document>> #FDF4EC {
+        +startDate: string
+        +endDate: string
+        +closed: boolean
+        +cycleLength: number
+        +periodDays: string[]
+        +periodDuration: number
+        +endoScore: number
+        +riskLevel: string
+        +xaiStatus: string
+        +lastPredictedAt: timestamp
+    }
+
+    class "<b>ShapMarker</b>" as ShapMarker <<nested object>> #FDF4EC {
+        +name: string
+        +impact: number
+        +present: number
+    }
+
+    class "<b>DayEntry</b>" as DayEntry <<nested map>> #FDF4EC {
+        +flow: string
+        +symptoms: string[]
+    }
+
+    User "1" *-down- "1" ProfileDoc : +profile
+    User "1" *-right- "0..*" Cycle : +subcollection\n+cycles
+    Cycle "1" *-right- "0..*" ShapMarker : +shapMarkers
+    Cycle "1" *-down- "0..*" DayEntry : +days
+}
+
+' Routing
+AppRoutes --> Login : routes to
+AppRoutes --> SignIn : routes to
+AppRoutes --> SignUp : routes to
+AppRoutes --> Home : routes to
+AppRoutes --> CalendarView : routes to
+AppRoutes --> Insights : routes to
+AppRoutes --> LogSymptoms : routes to
+AppRoutes --> Profile : routes to
+
+' Auth flows
+Login ..> SignIn : history.push
+Login ..> SignUp : history.push
+SignIn ..> AuthContext : calls login()
+SignUp ..> AuthContext : calls login()
+Profile ..> AuthContext : calls logout()
+
+' State consumption
+Home ..> CycleStore : consumes\ncurrentCycle\ndaysData\nflowMap
+CalendarView ..> CycleStore : consumes\nflowMap\ndaysData\ncycleLength
+Insights ..> CycleStore : consumes\ncycleHistory\ncurrentCycle
+LogSymptoms ..> CycleStore : calls logDay()\nreads daysData
+Profile ..> AuthContext : reads uid\nname\nemail
+
+' Frontend → Backend
+CycleStore ---> FlaskAPI : HTTP REST calls
+
+' Backend services
+FlaskAPI --> EndoPredictor : predict_risk()
+FlaskAPI --> CycleManager : data logic
+
+User -[hidden]right- FlaskAPI
+
+CycleManager .left.> User : CRUD
+CycleManager .left.> Cycle : CRUD
+EndoPredictor .left.> Cycle : updates endoScore\nshapMarkers\nxaiStatus
+
+@enduml

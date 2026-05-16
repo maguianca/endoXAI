@@ -213,7 +213,7 @@ const Insights: React.FC = () => {
                     let flowType = 'No Bleeding';
 
                     if (day.flow && day.flow !== 'none') {
-                        if (day.flow === 'period') flowType = 'Period (Unspecified)';
+                        if (day.flow === 'period') flowType = 'Menstrual Cycle Day';
                         else flowType = day.flow.charAt(0).toUpperCase() + day.flow.slice(1) + ' Flow';
                     }
 

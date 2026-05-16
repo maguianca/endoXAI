@@ -1,0 +1,33 @@
+@startuml
+skinparam sequenceMessageAlign center
+
+actor User
+participant "Flask API" as API
+database "Cloud Firestore" as DB
+
+User -> API : POST /api/log-day (period day)
+activate API
+
+API -> DB : get_cycle_for_date(uid, date)
+activate DB
+DB --> API : cycle document
+deactivate DB
+
+API -> API : gap = |new_date - max(periodDays)|
+
+alt gap > 14 days
+    API -> DB : Close old cycle + Create new cycle
+    activate DB
+    DB --> API
+    deactivate DB
+    API --> User : 201 New cycle started
+else gap ≤ 14 days
+    API -> DB : Append to existing cycle
+    activate DB
+    DB --> API
+    deactivate DB
+    API --> User : 200 Day logged
+end
+
+deactivate API
+@enduml

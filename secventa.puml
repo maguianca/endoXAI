@@ -1,0 +1,64 @@
+@startuml
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor User
+participant "LogSymptoms\nPage" as LS
+participant "CycleStore\n(Zustand)" as CS
+participant "Flask API" as API
+database "Cloud\nFirestore" as DB
+participant "Random Forest\n+ SHAP" as ML
+
+User -> LS : Selects symptoms\nand flow
+activate LS
+
+LS -> CS : logDay(uid, date, data)
+activate CS
+
+CS -> CS : Optimistic update
+
+CS -> API : POST /api/log-day
+activate API
+
+API -> API : verify_id_token()
+API -> DB : get_cycle_for_date(uid, date)
+activate DB
+DB --> API : cycle document
+deactivate DB
+
+API -> DB : Update days.{date}
+activate DB
+DB --> API
+deactivate DB
+
+API -> ML : threading.Thread(update_prediction)
+activate ML #LightGray
+
+API --> CS : 200 OK
+deactivate API
+
+CS -> CS : Invalidate cache
+
+CS --> LS : resolved
+
+LS -> CS : fetchAll(uid, force=true)
+CS -> API : GET /api/cycle/{uid}/current
+activate API
+API -> DB : Read cycle
+activate DB
+DB --> API
+deactivate DB
+API --> CS : Cycle data
+deactivate API
+CS --> LS : State updated
+LS --> User : Navigate to Calendar
+
+ML -> ML : predict_proba(X)
+ML -> ML : shap_values(X)
+ML -> DB : Save endoScore + shapMarkers
+activate DB
+DB --> ML
+deactivate DB
+deactivate ML
+
+@enduml
