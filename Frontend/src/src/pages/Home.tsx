@@ -85,7 +85,7 @@ const Home: React.FC = () => {
                     </div>
                 </div>
 
-                {/* ── Hero Card — Phase + Day Counter ── */}
+                {/* ── Card — Phase + Day Counter ── */}
                 <div className="home-hero-card">
                     <div className="home-hero-flex" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div className="home-hero-info">

@@ -41,7 +41,7 @@ export const api = {
     },
 
     signin: async (email: string, password: string) => {
-        // 1. Sign in via Firebase Auth (client-side)
+        // 1. Sign in via Firebase Auth
         const userCredential = await signInWithEmailAndPassword(firebaseAuth, email, password);
         const idToken = await userCredential.user.getIdToken();
 

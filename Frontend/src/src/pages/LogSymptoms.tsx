@@ -117,7 +117,6 @@ const LogSymptoms: React.FC = () => {
     const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(['period_pain']));
     const [saving, setSaving] = useState(false);
 
-    // Date from query param
     const dateStr = useMemo(() => {
         const params = new URLSearchParams(location.search);
         const d = params.get('date');

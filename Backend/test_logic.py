@@ -2,23 +2,16 @@ import sys
 import datetime
 from unittest.mock import MagicMock
 
-# Mock Firebase to run tests in isolation
 sys.modules['firebase_admin'] = MagicMock()
 sys.modules['firebase_admin.credentials'] = MagicMock()
 sys.modules['firebase_admin.firestore'] = MagicMock()
 sys.modules['firebase_admin.auth'] = MagicMock()
 
 from app import CycleManager, EndoPredictor, NEW_CYCLE_GAP_DAYS
-
-# Create test instances with mocked dependencies
 cycle_manager = CycleManager(MagicMock())
 SYMPTOMS_FEATURES = EndoPredictor.SYMPTOMS_FEATURES
 
-
-# ============================================================
-# 1. ECP: calculate_cycle_stats
-# ============================================================
-
+# ECP tests
 def test_stats_complete_data():
     """ECP Class 1: Complete cycle with period days"""
     cycle_data = {
@@ -48,10 +41,7 @@ def test_stats_period_only():
     assert result['cycleLength'] == 30
 
 
-# ============================================================
-# 2. BVA: New Cycle Gap Detection (boundary = 14 days)
-# ============================================================
-
+# BVA tests
 def _compute_gap(date1_str, date2_str):
     """Helper: compute gap between two date strings"""
     dt1 = datetime.datetime.strptime(date1_str, '%Y-%m-%d')
@@ -62,36 +52,34 @@ def test_gap_1_day_same_cycle():
     """BVA: 1 day gap (consecutive) -> same cycle"""
     gap = _compute_gap('2023-10-01', '2023-10-02')
     assert gap == 1
-    assert gap <= NEW_CYCLE_GAP_DAYS  # Same cycle
+    assert gap <= NEW_CYCLE_GAP_DAYS 
 
 def test_gap_13_days_same_cycle():
     """BVA: 13 days gap -> should remain in same cycle"""
     gap = _compute_gap('2023-10-01', '2023-10-14')
     assert gap == 13
-    assert gap <= NEW_CYCLE_GAP_DAYS  # Same cycle
+    assert gap <= NEW_CYCLE_GAP_DAYS
 
 def test_gap_14_days_same_cycle():
     """BVA: 14 days gap (boundary) -> should remain in same cycle"""
     gap = _compute_gap('2023-10-01', '2023-10-15')
     assert gap == 14
-    assert gap <= NEW_CYCLE_GAP_DAYS  # Same cycle
+    assert gap <= NEW_CYCLE_GAP_DAYS
 
 def test_gap_15_days_new_cycle():
     """BVA: 15 days gap -> should trigger new cycle"""
     gap = _compute_gap('2023-10-01', '2023-10-16')
     assert gap == 15
-    assert gap > NEW_CYCLE_GAP_DAYS  # New cycle
+    assert gap > NEW_CYCLE_GAP_DAYS
 
 def test_gap_28_days_new_cycle():
     """BVA: 28 days gap (typical cycle) -> new cycle"""
     gap = _compute_gap('2023-10-01', '2023-10-29')
     assert gap == 28
-    assert gap > NEW_CYCLE_GAP_DAYS  # New cycle
+    assert gap > NEW_CYCLE_GAP_DAYS
 
 
-# ============================================================
-# 3. Decision Table: Risk Level Classification
-# ============================================================
+# Risk level classification tests
 
 def _classify_risk(score):
     """Replicate the risk classification logic from app.py"""
@@ -139,9 +127,7 @@ def test_risk_100():
     assert _classify_risk(100) == "High"
 
 
-# ============================================================
-# 4. ECP: Feature Vector Construction
-# ============================================================
+# ECP: Feature Vector Construction tests
 
 def test_feature_vector_no_symptoms():
     """ECP: No symptoms -> all zeros"""
@@ -168,10 +154,7 @@ def test_feature_vector_unknown_symptom():
     features = [1 if s in logged else 0 for s in SYMPTOMS_FEATURES]
     assert sum(features) == 0
 
-
-# ============================================================
-# 5. ECP: Future Date Rejection
-# ============================================================
+# ECP: Future Date Rejection tests
 
 def test_future_date_rejected():
     """ECP: Date 30 days in the future -> should be rejected"""
@@ -191,10 +174,6 @@ def test_yesterday_accepted():
     safe_today = (datetime.datetime.utcnow() + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
     assert yesterday <= safe_today  # Would be accepted
 
-
-# ============================================================
-# Runner
-# ============================================================
 
 if __name__ == '__main__':
     tests = [
