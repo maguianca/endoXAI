@@ -30,7 +30,7 @@ NEW_CYCLE_GAP_DAYS = 14
 MODEL_PATH = "rf_model_youden_final.joblib"
 
 class EndoPredictor:
-    
+
     SYMPTOMS_FEATURES = [
     "Menstrual pain (Dysmenorrhea)",
     "Painful cramps during period",
@@ -98,12 +98,12 @@ class EndoPredictor:
                 target_doc = cycle_doc.reference.get()
             else:
                 target_doc = CycleManager(db_client).get_current_cycle(uid)
-            
+
             if not target_doc or not target_doc.exists:
                 return None
-            
+
             target_doc.reference.update({'xaiStatus': 'pending'})
-            
+
             cycle_data = target_doc.to_dict()
             days = cycle_data.get('days', {})
 
@@ -113,10 +113,10 @@ class EndoPredictor:
 
             features_vec = [1 if s in logged_symptoms else 0 for s in self.features]
             X = pd.DataFrame([features_vec], columns=self.features)
-            
+
             probs = self.model.predict_proba(X)[0]
             risk_score = round(float(probs[1]) * 100, 2)
-            
+
             shap_data = None
             xai_status = 'pending'
 
@@ -145,7 +145,7 @@ class EndoPredictor:
                 xai_status = 'unavailable'
 
             risk_level = "High" if risk_score >= 80 else ("Medium" if risk_score >= 50 else "Low")
-            
+
             target_doc.reference.update({
                 'endoScore': risk_score,
                 'riskLevel': risk_level,
@@ -153,14 +153,14 @@ class EndoPredictor:
                 'shapMarkers': shap_data,
                 'xaiStatus': xai_status,
             })
-            
+
             return {
                 'score': risk_score,
                 'riskLevel': risk_level,
                 'shapMarkers': shap_data,
                 'xaiStatus': xai_status
             }
-            
+
         except Exception as e:
             logger.error(f"Prediction error for {uid}: {e}", exc_info=True)
             return None
@@ -187,20 +187,22 @@ class CycleManager:
         following = cycles_ref.where('startDate', '>', date_str)\
                               .order_by('startDate', direction=firestore.Query.ASCENDING)\
                               .limit(1).get()
-        
+
         new_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
-        
+
         if preceding:
             p_data = preceding[0].to_dict()
+            if not p_data.get('closed', False):
+                return preceding[0]
             p_end_dt = datetime.datetime.strptime(p_data.get('endDate') or p_data['startDate'], '%Y-%m-%d')
             if (new_dt - p_end_dt).days <= NEW_CYCLE_GAP_DAYS:
                 return preceding[0]
-                
+
         if following:
             f_start_dt = datetime.datetime.strptime(following[0].to_dict()['startDate'], '%Y-%m-%d')
             if (f_start_dt - new_dt).days <= NEW_CYCLE_GAP_DAYS:
                 return following[0]
-                
+
         return None
 
     def calculate_cycle_stats(self, cycle_data):
@@ -213,15 +215,15 @@ class CycleManager:
     def auto_close_past_cycles(self, uid, exclude_cycle_id):
         cycles_ref = self.db.collection('users').document(uid).collection('cycles')
         open_cycles = cycles_ref.where('closed', '==', False).get()
-        
+
         for doc in open_cycles:
             if doc.id != exclude_cycle_id:
                 cycle_data = doc.to_dict()
                 period_days = cycle_data.get('periodDays', [])
                 end_date = max(period_days) if period_days else cycle_data.get('startDate')
-                
+
                 stats = self.calculate_cycle_stats({**cycle_data, 'endDate': end_date})
-                
+
                 doc.reference.update({
                     'closed': True,
                     'endDate': end_date,
@@ -347,13 +349,13 @@ def log_day(token_uid):
     try:
         data = request.get_json()
         uid = data.get('uid')
-        date_str = data.get('date') 
-        flow = data.get('flow')   
+        date_str = data.get('date')
+        flow = data.get('flow')
         symptoms = data.get('symptoms', [])
-        
+
         if not uid or not date_str:
             return jsonify({'error': 'uid and date are required'}), 400
-            
+
         safe_today_dt = datetime.datetime.utcnow() + datetime.timedelta(days=1)
         if date_str > safe_today_dt.strftime('%Y-%m-%d'):
             return jsonify({'error': 'Cannot log a future date'}), 400
@@ -364,30 +366,30 @@ def log_day(token_uid):
         day_entry = {'flow': flow, 'symptoms': symptoms}
         is_period = flow in ('heavy', 'medium', 'light')
         cycles_ref = db.collection('users').document(uid).collection('cycles')
-        
+
         target_cycle = cycle_manager.get_cycle_for_date(uid, date_str)
 
         if is_period:
             if target_cycle:
                 cycle_data = target_cycle.to_dict()
                 period_days = cycle_data.get('periodDays', [])
-                
+
                 if len(period_days) > 0:
                     last_period = max(period_days)
                     last_dt = datetime.datetime.strptime(last_period, '%Y-%m-%d')
                     new_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
                     gap = abs((new_dt - last_dt).days)
-                    
+
                     if gap > NEW_CYCLE_GAP_DAYS:
                         old_ref = target_cycle.reference
                         old_end = cycle_data.get('endDate') or max(period_days)
                         old_stats = cycle_manager.calculate_cycle_stats({**cycle_data, 'endDate': old_end})
-                        
+
                         old_start_dt = datetime.datetime.strptime(cycle_data['startDate'], '%Y-%m-%d')
                         new_start_dt = datetime.datetime.strptime(date_str, '%Y-%m-%d')
                         is_past_logging = new_start_dt < old_start_dt
                         real_cycle_length = abs((new_start_dt - old_start_dt).days)
-                        
+
                         if is_past_logging:
                             new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                             new_cycle_ref.set({
@@ -396,7 +398,7 @@ def log_day(token_uid):
                                 'days': {date_str: day_entry}, 'periodDuration': 1,
                                 'endoScore': None, 'riskLevel': None,
                             }, merge=True)
-                            
+
                             threading.Thread(target=predictor.update_prediction, args=(uid, new_cycle_ref.get(), db)).start()
                             return jsonify({
                                 'message': 'New PAST historical cycle logged',
@@ -405,37 +407,37 @@ def log_day(token_uid):
                             }), 201
                         else:
                             old_ref.update({
-                                'endDate': old_end, 
-                                'closed': True, 
+                                'endDate': old_end,
+                                'closed': True,
                                 'cycleLength': real_cycle_length,
                                 'periodDuration': old_stats['periodDuration']
                             })
 
                             new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                             new_cycle_ref.set({
-                                'startDate': date_str, 
-                                'endDate': date_str, 
+                                'startDate': date_str,
+                                'endDate': date_str,
                                 'closed': False,
-                                'periodDays': [date_str], 
-                                'days': {date_str: day_entry}, 
+                                'periodDays': [date_str],
+                                'days': {date_str: day_entry},
                                 'cycleLength': None,
-                                'periodDuration': 1, 
-                                'endoScore': None, 
+                                'periodDuration': 1,
+                                'endoScore': None,
                                 'riskLevel': None,
                             }, merge=True)
 
                             cycle_manager.auto_close_past_cycles(uid, f'cycle_{date_str}')
                             threading.Thread(target=predictor.update_prediction, args=(uid, new_cycle_ref.get(), db)).start()
                             return jsonify({
-                                'message': 'New cycle started', 
-                                'cycleId': f'cycle_{date_str}', 
+                                'message': 'New cycle started',
+                                'cycleId': f'cycle_{date_str}',
                                 'newCycle': True
                             }), 201
 
                 update_data = {f'days.{date_str}': day_entry}
                 if date_str not in period_days:
                     update_data['periodDays'] = firestore.ArrayUnion([date_str])
-                    
+
                 current_start = cycle_data.get('startDate')
                 current_end = cycle_data.get('endDate')
                 if not current_start or date_str < current_start: update_data['startDate'] = date_str
@@ -444,29 +446,29 @@ def log_day(token_uid):
                 target_cycle.reference.update(update_data)
                 threading.Thread(target=predictor.update_prediction, args=(uid, target_cycle, db)).start()
                 return jsonify({
-                    'message': 'Day logged (Targeted/Merged)', 
-                    'cycleId': target_cycle.id, 
+                    'message': 'Day logged (Targeted/Merged)',
+                    'cycleId': target_cycle.id,
                     'newCycle': False
                 }), 200
             else:
                 new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
                 new_cycle_ref.set({
-                    'startDate': date_str, 
-                    'endDate': date_str, 
+                    'startDate': date_str,
+                    'endDate': date_str,
                     'closed': False,
-                    'periodDays': [date_str], 
+                    'periodDays': [date_str],
                     'days': {date_str: day_entry},
-                    'cycleLength': None,    
-                    'periodDuration': 1, 
-                    'endoScore': None, 
+                    'cycleLength': None,
+                    'periodDuration': 1,
+                    'endoScore': None,
                     'riskLevel': None,
                 }, merge=True)
-                
+
                 cycle_manager.auto_close_past_cycles(uid, f'cycle_{date_str}')
                 threading.Thread(target=predictor.update_prediction, args=(uid, None, db)).start()
                 return jsonify({
-                    'message': 'First cycle started', 
-                    'cycleId': f'cycle_{date_str}', 
+                    'message': 'First cycle started',
+                    'cycleId': f'cycle_{date_str}',
                     'newCycle': True
                     }), 201
         else:
@@ -474,26 +476,26 @@ def log_day(token_uid):
                 update_data = {f'days.{date_str}': day_entry}
                 cycle_data_dict = target_cycle.to_dict()
                 period_days = cycle_data_dict.get('periodDays', [])
-                
+
                 if date_str in period_days:
                     update_data['periodDays'] = firestore.ArrayRemove([date_str])
                     ramase = [d for d in period_days if d != date_str]
                     if ramase:
                         update_data['startDate'] = min(ramase)
                         update_data['endDate'] = max(ramase)
-                        
+
                 target_cycle.reference.update(update_data)
                 threading.Thread(target=predictor.update_prediction, args=(uid, target_cycle, db)).start()
-                return jsonify({                
-                    'message': 'Day logged into history (Targeted)', 
-                    'cycleId': target_cycle.id, 
+                return jsonify({
+                    'message': 'Day logged into history (Targeted)',
+                    'cycleId': target_cycle.id,
                     'newCycle': False
                     }), 200
             else:
                 return jsonify({
                     'error': 'No suitable cycle found for this date. Please log a period day first for this month range.'
                 }), 400
-                
+
     except Exception as e:
         logger.error(f"Log day error: {e}", exc_info=True)
         return jsonify({'error': 'Internal server error'}), 500
@@ -504,7 +506,7 @@ def log_symptoms(token_uid):
     try:
         data = request.get_json()
         uid, date_str, symptoms = data.get('uid'), data.get('date'), data.get('symptoms', [])
-        
+
         if not uid or not date_str: return jsonify({'error': 'uid and date are required'}), 400
         err = _assert_owns(token_uid, uid)
         if err: return err
@@ -515,35 +517,35 @@ def log_symptoms(token_uid):
         if not target_cycle:
             new_cycle_ref = cycles_ref.document(f'cycle_{date_str}')
             new_cycle_ref.set({
-                'startDate': date_str, 
-                'endDate': date_str, 
-                'closed': False, 
+                'startDate': date_str,
+                'endDate': date_str,
+                'closed': False,
                 'periodDays': [],
                 'days': {date_str: {'is_period': False, 'flow': 'none', 'symptoms': symptoms}},
-                'cycleLength': None, 
-                'periodDuration': 0, 
-                'endoScore': None, 
+                'cycleLength': None,
+                'periodDuration': 0,
+                'endoScore': None,
                 'riskLevel': None,
             })
             cycle_manager.auto_close_past_cycles(uid, f'cycle_{date_str}')
             threading.Thread(target=predictor.update_prediction, args=(uid, new_cycle_ref.get(), db)).start()
             return jsonify({
-                'message': 'New cycle created with symptoms', 
+                'message': 'New cycle created with symptoms',
                 'cycleId': f'cycle_{date_str}'
             }), 201
 
         update_payload = {f'days.{date_str}.symptoms': symptoms}
         cycle_data = target_cycle.to_dict()
         current_start, current_end = cycle_data.get('startDate'), cycle_data.get('endDate')
-        
+
         if not current_start or date_str < current_start: update_payload['startDate'] = date_str
         if not current_end or date_str > current_end: update_payload['endDate'] = date_str
 
         target_cycle.reference.update(update_payload)
         threading.Thread(target=predictor.update_prediction, args=(uid, target_cycle, db)).start()
 
-        return jsonify({ 
-            'message': 'Symptoms saved and merged into cycle', 
+        return jsonify({
+            'message': 'Symptoms saved and merged into cycle',
             'cycleId': target_cycle.id
             }), 200
     except Exception as e:
@@ -556,7 +558,7 @@ def get_current_cycle(uid, token_uid):
     try:
         err = _assert_owns(token_uid, uid)
         if err: return err
-        
+
         current = cycle_manager.get_current_cycle(uid)
         if not current:
             return jsonify({'hasCycle': False, 'message': 'No active cycle'}), 200
@@ -574,7 +576,7 @@ def get_current_cycle(uid, token_uid):
         cycles_ref = db.collection('users').document(uid).collection('cycles')
         all_cycles = cycles_ref.order_by('startDate', direction=firestore.Query.DESCENDING).get()
         closed = [c.to_dict() for c in all_cycles if c.to_dict().get('closed', False)]
-        
+
         avg_cycle_length = None
         if closed:
             lengths = [c['cycleLength'] for c in closed if c.get('cycleLength')]
@@ -654,12 +656,12 @@ def recalculate_cycles(uid, token_uid):
 
         for i, (doc_id, cycle_data) in enumerate(cycles):
             if not cycle_data.get('closed', False): continue
-            
+
             next_start = cycles[i + 1][1].get('startDate') if i + 1 < len(cycles) else None
             if next_start:
                 this_dt = datetime.datetime.strptime(cycle_data.get('startDate'), '%Y-%m-%d')
                 next_dt = datetime.datetime.strptime(next_start, '%Y-%m-%d')
-                
+
                 cycles_ref.document(doc_id).update({'cycleLength': (next_dt - this_dt).days})
                 updated += 1
 
@@ -673,7 +675,7 @@ def recalculate_cycles(uid, token_uid):
 def predict_risk(uid, token_uid):
     err = _assert_owns(token_uid, uid)
     if err: return err
-    
+
     result = predictor.update_prediction(uid, db_client=db)
     if not result:
         return jsonify({'error': 'Prediction failed or model not loaded'}), 500
@@ -683,7 +685,7 @@ def predict_risk(uid, token_uid):
 def health():
     model_status = "loaded" if predictor.model is not None else "not loaded"
     return jsonify({
-        'status': 'ok', 
+        'status': 'ok',
         'message': 'EndoAI backend is running',
         'ml_model': model_status
     }), 200
