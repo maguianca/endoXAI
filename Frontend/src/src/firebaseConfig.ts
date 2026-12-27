@@ -1,5 +1,5 @@
 import { firebaseAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from './firebase';
-const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL as string) ?? `https://endoxai.onrender.com/api`;
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL as string) ?? `https://endo-xai.vercel.app/api`;
 
 async function getIdToken(): Promise<string | null> {
     const user = firebaseAuth.currentUser;
