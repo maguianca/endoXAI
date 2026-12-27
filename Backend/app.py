@@ -7,6 +7,7 @@ import jwt
 import datetime
 from functools import wraps
 import os
+import json
 from dotenv import load_dotenv
 load_dotenv()
 app = Flask(__name__)
@@ -16,7 +17,11 @@ CORS(app)
 JWT_SECRET = os.getenv("JWT_SECRET")
 PORT = int(os.getenv("FLASK_PORT", 5000))
 
-cred = credentials.Certificate("serviceAccountKey.json")
+# Hosted: the key's JSON comes from an env var. Local: it is read from the file.
+service_account = os.getenv("FIREBASE_SERVICE_ACCOUNT")
+cred = credentials.Certificate(
+    json.loads(service_account) if service_account else "serviceAccountKey.json"
+)
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
