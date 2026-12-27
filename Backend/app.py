@@ -4,12 +4,12 @@ import firebase_admin
 from firebase_admin import credentials, firestore, auth
 import datetime
 import os
+import json
 import pandas as pd
 import numpy as np
 import shap
 from functools import wraps
 import logging
-import threading
 from dotenv import load_dotenv
 import joblib
 
@@ -22,7 +22,11 @@ CORS(app)
 
 PORT = int(os.getenv("FLASK_PORT", 5000))
 
-cred = credentials.Certificate("serviceAccountKey.json")
+# Hosted: the key's JSON comes from an env var. Local: it is read from the file.
+service_account = os.getenv("FIREBASE_SERVICE_ACCOUNT")
+cred = credentials.Certificate(
+    json.loads(service_account) if service_account else "serviceAccountKey.json"
+)
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
@@ -399,7 +403,7 @@ def log_day(token_uid):
                                 'endoScore': None, 'riskLevel': None,
                             }, merge=True)
 
-                            threading.Thread(target=predictor.update_prediction, args=(uid, new_cycle_ref.get(), db)).start()
+                            predictor.update_prediction(uid, new_cycle_ref.get(), db)
                             return jsonify({
                                 'message': 'New PAST historical cycle logged',
                                 'cycleId': f'cycle_{date_str}',
@@ -427,7 +431,7 @@ def log_day(token_uid):
                             }, merge=True)
 
                             cycle_manager.auto_close_past_cycles(uid, f'cycle_{date_str}')
-                            threading.Thread(target=predictor.update_prediction, args=(uid, new_cycle_ref.get(), db)).start()
+                            predictor.update_prediction(uid, new_cycle_ref.get(), db)
                             return jsonify({
                                 'message': 'New cycle started',
                                 'cycleId': f'cycle_{date_str}',
@@ -444,7 +448,7 @@ def log_day(token_uid):
                 if not current_end or date_str > current_end: update_data['endDate'] = date_str
 
                 target_cycle.reference.update(update_data)
-                threading.Thread(target=predictor.update_prediction, args=(uid, target_cycle, db)).start()
+                predictor.update_prediction(uid, target_cycle, db)
                 return jsonify({
                     'message': 'Day logged (Targeted/Merged)',
                     'cycleId': target_cycle.id,
@@ -465,7 +469,7 @@ def log_day(token_uid):
                 }, merge=True)
 
                 cycle_manager.auto_close_past_cycles(uid, f'cycle_{date_str}')
-                threading.Thread(target=predictor.update_prediction, args=(uid, None, db)).start()
+                predictor.update_prediction(uid, None, db)
                 return jsonify({
                     'message': 'First cycle started',
                     'cycleId': f'cycle_{date_str}',
@@ -485,7 +489,7 @@ def log_day(token_uid):
                         update_data['endDate'] = max(ramase)
 
                 target_cycle.reference.update(update_data)
-                threading.Thread(target=predictor.update_prediction, args=(uid, target_cycle, db)).start()
+                predictor.update_prediction(uid, target_cycle, db)
                 return jsonify({
                     'message': 'Day logged into history (Targeted)',
                     'cycleId': target_cycle.id,
@@ -528,7 +532,7 @@ def log_symptoms(token_uid):
                 'riskLevel': None,
             })
             cycle_manager.auto_close_past_cycles(uid, f'cycle_{date_str}')
-            threading.Thread(target=predictor.update_prediction, args=(uid, new_cycle_ref.get(), db)).start()
+            predictor.update_prediction(uid, new_cycle_ref.get(), db)
             return jsonify({
                 'message': 'New cycle created with symptoms',
                 'cycleId': f'cycle_{date_str}'
@@ -542,7 +546,7 @@ def log_symptoms(token_uid):
         if not current_end or date_str > current_end: update_payload['endDate'] = date_str
 
         target_cycle.reference.update(update_payload)
-        threading.Thread(target=predictor.update_prediction, args=(uid, target_cycle, db)).start()
+        predictor.update_prediction(uid, target_cycle, db)
 
         return jsonify({
             'message': 'Symptoms saved and merged into cycle',

@@ -2,9 +2,8 @@ flask
 flask-cors
 firebase-admin
 python-dotenv
-scikit-learn
+scikit-learn==1.6.1
 pandas
 numpy
-catboost
 shap
 gunicorn
